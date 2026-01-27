@@ -1,10 +1,10 @@
 import React from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout.jsx";
-import Dashboard from "./pages/Dashboard.jsx";
-import Shipments from "./pages/Shipments.jsx";
-import ReportsKpi from "./pages/ReportsKpi.jsx";
-import ValueSpending from "./pages/ValueSpending.jsx"; // ✅ add
+import Dashboard from "./Pages/Dashboard.jsx";
+import Shipments from "./Pages/Shipments.jsx";
+import ReportsKpi from "./Pages/ReportsKpi.jsx";
+import ValueSpending from "./Pages/ValueSpending.jsx"; // ✅ add
 
 export default function App() {
   return (
