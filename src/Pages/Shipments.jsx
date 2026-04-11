@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 const cx = (...xs) => xs.filter(Boolean).join(" ");
 
@@ -58,58 +58,7 @@ function formatDate(iso) {
   });
 }
 
-const seedShipments = [
-  {
-    id: "X7374-3504008",
-    service: "AIR",
-    status: "In Transit",
-    origin: "Bangkok (BKK)",
-    destination: "Singapore (SIN)",
-    eta: "2026-02-02",
-    refs: ["MAWB 123-45678901", "PO 90001234"],
-    customsStatus: "N/A",
-  },
-  {
-    id: "HBL-THBKK-001928",
-    service: "SEA",
-    status: "In Customs",
-    origin: "Shanghai (CNSHA)",
-    destination: "Los Angeles (USLAX)",
-    eta: "2026-02-08",
-    refs: ["HBL HBL-001928", "Container TGHU1234567"],
-    customsStatus: "Pending Docs",
-  },
-  {
-    id: "CB-CN-TH-008122",
-    service: "CROSS_BORDER",
-    status: "Delayed",
-    origin: "Ho Chi Minh (SGN)",
-    destination: "Bangkok (BKK)",
-    eta: "2026-01-30",
-    refs: ["Booking CB-008122", "PO 90007888"],
-    customsStatus: "Hold",
-  },
-  {
-    id: "TRK-TH-000442",
-    service: "INLAND",
-    status: "In Transit",
-    origin: "Bangkok DC",
-    destination: "Ayutthaya Plant",
-    eta: "2026-01-28",
-    refs: ["DO 774411", "Ref ETL-AYU-0001"],
-    customsStatus: "N/A",
-  },
-  {
-    id: "MAWB-180-99887766",
-    service: "AIR",
-    status: "Delivered",
-    origin: "Tokyo (NRT)",
-    destination: "Bangkok (BKK)",
-    eta: "2026-01-26",
-    refs: ["MAWB 180-99887766", "PO 90009900"],
-    customsStatus: "Cleared",
-  },
-];
+
 
 function matchesQuery(s, q) {
   if (!q) return true;
@@ -196,6 +145,7 @@ function Toolbar({ query, setQuery, status, setStatus, lastDays, setLastDays }) 
             <option value={30}>Last 30 days</option>
             <option value={90}>Last 90 days</option>
             <option value={365}>Last 12 months</option>
+            <option value={9999}>All time</option>
           </select>
         </div>
       </div>
@@ -220,7 +170,7 @@ function Toolbar({ query, setQuery, status, setStatus, lastDays, setLastDays }) 
           onClick={() => {
             setQuery("");
             setStatus("All");
-            setLastDays(30);
+            setLastDays(9999);
           }}
           className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 hover:bg-slate-50"
         >
@@ -366,7 +316,30 @@ export default function Shipments() {
   const [status, setStatus] = useState("All");
   const [lastDays, setLastDays] = useState(30);
 
-  const shipments = useMemo(() => seedShipments, []);
+  const customerCode = "MEAJOH"; // TODO: replace with auth context value
+
+  const [shipments, setShipments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    fetch(`/api/shipments?customerCode=${encodeURIComponent(customerCode)}`, {
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`Server error ${res.status}`);
+        return res.json();
+      })
+      .then((data) => setShipments(data))
+      .catch((err) => {
+        if (err.name !== "AbortError") setError(err.message);
+      })
+      .finally(() => setLoading(false));
+    return () => controller.abort();
+  }, [customerCode]);
 
   const filtered = useMemo(() => {
     const now = new Date();
@@ -378,8 +351,7 @@ export default function Shipments() {
       .filter((s) => matchesQuery(s, query))
       .filter((s) => (status === "All" ? true : s.status === status))
       .filter((s) => {
-        // Demo: use ETA as activity date. Real app should use "last event date".
-        const d = s.eta ? new Date(s.eta) : null;
+        const d = s.createdDateTime ? new Date(s.createdDateTime) : null;
         return d ? d >= cutoff : true;
       });
   }, [shipments, tab, query, status, lastDays]);
@@ -413,7 +385,11 @@ export default function Shipments() {
 
       <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
         <div>
-          Showing <span className="font-semibold text-slate-900">{filtered.length}</span> shipments
+          {loading && <span className="text-slate-400">Loading shipments…</span>}
+          {error && <span className="text-red-600">Failed to load: {error}</span>}
+          {!loading && !error && (
+            <>Showing <span className="font-semibold text-slate-900">{filtered.length}</span> shipments</>
+          )}
         </div>
         <button className="sm:hidden rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
           Export
