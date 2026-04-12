@@ -56,10 +56,43 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
             .Select(b => MapSeaImport(b))
             .ToList();
 
+        var crossBorder = (await db.VJobs
+            .Where(j => j.CreateDateTime >= CutoffDate
+                     && new[] { "DE", "DI" }.Contains(j.JobType)
+                     && j.StatusCode != "DEL"
+                     && codes.Contains(j.CustomerCode))
+            .OrderByDescending(j => j.CreateDateTime)
+            .ToListAsync(ct))
+            .Select(j => MapCrossBorder(j))
+            .ToList();
+
+        var transport = (await db.VJobs
+            .Where(j => j.CreateDateTime >= CutoffDate
+                     && new[] { "TE", "TI" }.Contains(j.JobType)
+                     && j.StatusCode != "DEL"
+                     && codes.Contains(j.CustomerCode))
+            .OrderByDescending(j => j.CreateDateTime)
+            .ToListAsync(ct))
+            .Select(j => MapTransport(j))
+            .ToList();
+
+        var customs = (await db.VJobs
+            .Where(j => j.CreateDateTime >= CutoffDate
+                     && new[] { "IC", "EC", "CE", "CI" }.Contains(j.JobType)
+                     && j.StatusCode != "DEL"
+                     && codes.Contains(j.CustomerCode))
+            .OrderByDescending(j => j.CreateDateTime)
+            .ToListAsync(ct))
+            .Select(j => MapCustoms(j))
+            .ToList();
+
         return airExport
             .Concat(airImport)
             .Concat(seaExport)
             .Concat(seaImport)
+            .Concat(crossBorder)
+            .Concat(transport)
+            .Concat(customs)
             .OrderByDescending(r => r.Eta);
     }
 
@@ -121,12 +154,63 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         CustomsStatus   = MapCustomsStatus(b.StatusCode, b.CustomsClearDate),
     };
 
+    private static ShipmentDto MapCrossBorder(Models.VJob j) => new()
+    {
+        Id             = j.JobNo,
+        Service        = "CROSS_BORDER",
+        ImportOrExport = j.JobType == "DE" ? "Export" : "Import",
+        Status         = MapStatus(j.StatusCode, null),
+        Origin         = j.OriginCode ?? j.OriginName ?? string.Empty,
+        Destination    = j.DestCode ?? j.DestName ?? string.Empty,
+        Eta             = j.Eta?.ToString("yyyy-MM-dd"),
+        CreatedDateTime = j.CreateDateTime.ToString("yyyy-MM-dd"),
+        Refs            = BuildCrossBorderRefs(j.AwbBlNo, j.HawbHblNo, j.CustomerRefNo),
+        CustomsStatus  = "N/A",
+    };
+
+    private static ShipmentDto MapTransport(Models.VJob j) => new()
+    {
+        Id             = j.JobNo,
+        Service        = "INLAND",
+        ImportOrExport = j.JobType == "TE" ? "Export" : "Import",
+        Status         = MapStatus(j.StatusCode, null),
+        Origin         = j.OriginCode ?? j.OriginName ?? string.Empty,
+        Destination    = j.DestCode ?? j.DestName ?? string.Empty,
+        Eta             = j.Eta?.ToString("yyyy-MM-dd"),
+        CreatedDateTime = j.CreateDateTime.ToString("yyyy-MM-dd"),
+        Refs            = BuildCrossBorderRefs(j.AwbBlNo, j.HawbHblNo, j.CustomerRefNo),
+        CustomsStatus  = "N/A",
+    };
+
+    private static ShipmentDto MapCustoms(Models.VJob j) => new()
+    {
+        Id             = j.JobNo,
+        Service        = j.JobType is "IC" or "EC" ? "AIR" : "SEA",
+        ImportOrExport = j.JobType is "IC" or "CI" ? "Import" : "Export",
+        Status         = "In Customs",
+        Origin         = j.OriginCode ?? j.OriginName ?? string.Empty,
+        Destination    = j.DestCode ?? j.DestName ?? string.Empty,
+        Eta             = j.Eta?.ToString("yyyy-MM-dd"),
+        CreatedDateTime = j.CreateDateTime.ToString("yyyy-MM-dd"),
+        Refs            = BuildCrossBorderRefs(j.AwbBlNo, j.HawbHblNo, j.CustomerRefNo),
+        CustomsStatus  = "Pending Docs",
+    };
+
     private static List<string> BuildAirRefs(string? awb, string? mawb, string? booking)
     {
         var refs = new List<string>();
         if (!string.IsNullOrWhiteSpace(awb))     refs.Add($"AWB {awb}");
         if (!string.IsNullOrWhiteSpace(mawb))    refs.Add($"MAWB {mawb}");
         if (!string.IsNullOrWhiteSpace(booking)) refs.Add($"Booking {booking}");
+        return refs;
+    }
+
+    private static List<string> BuildCrossBorderRefs(string? awbBl, string? hawbHbl, string? customerRef)
+    {
+        var refs = new List<string>();
+        if (!string.IsNullOrWhiteSpace(awbBl))     refs.Add($"BL {awbBl}");
+        if (!string.IsNullOrWhiteSpace(hawbHbl))   refs.Add($"HBL {hawbHbl}");
+        if (!string.IsNullOrWhiteSpace(customerRef)) refs.Add($"Ref {customerRef}");
         return refs;
     }
 

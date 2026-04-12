@@ -211,9 +211,14 @@ function ShipmentsTable({ rows }) {
               <td className="px-4 py-3">
                 <div className="flex items-center gap-2">
                   {serviceIcon(s.service)}
-                  <span className="font-medium text-slate-800">
-                    {s.service === "CROSS_BORDER" ? "Cross-border" : s.service}
-                  </span>
+                  <div>
+                    <div className="font-medium text-slate-800">
+                      {s.service === "CROSS_BORDER" ? "Cross-border" : s.service}
+                    </div>
+                    {s.importOrExport && (
+                      <div className="text-xs text-slate-500">{s.importOrExport}</div>
+                    )}
+                  </div>
                 </div>
               </td>
               <td className="px-4 py-3">
@@ -270,6 +275,9 @@ function ShipmentsCards({ rows }) {
                 <div className="font-semibold text-slate-800">
                   {s.service === "CROSS_BORDER" ? "Cross-border" : s.service}
                 </div>
+                {s.importOrExport && (
+                  <div>{s.importOrExport}</div>
+                )}
                 {s.customsStatus && s.customsStatus !== "N/A" && (
                   <div>Customs: {s.customsStatus}</div>
                 )}
@@ -316,7 +324,7 @@ export default function Shipments() {
   const [status, setStatus] = useState("All");
   const [lastDays, setLastDays] = useState(30);
 
-  const customerCode = "MEAJOH"; // TODO: replace with auth context value
+  const customerCode = "MEAJOH,MEAJOH03"; // TODO: replace with auth context value
 
   const [shipments, setShipments] = useState([]);
   const [loading, setLoading] = useState(true);
