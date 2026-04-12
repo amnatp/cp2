@@ -1,0 +1,170 @@
+using cp_data.Data;
+using cp_data.ViewModels;
+using Microsoft.EntityFrameworkCore;
+
+namespace cp_data.Repositories;
+
+public interface IShipmentRepository
+{
+    Task<IEnumerable<ShipmentDto>> GetShipmentsAsync(string customerCode, CancellationToken ct = default);
+}
+
+public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
+{
+    private static readonly DateTime CutoffDate = new(2024, 1, 1);
+
+    public async Task<IEnumerable<ShipmentDto>> GetShipmentsAsync(string customerCode, CancellationToken ct = default)
+    {
+        var codes = customerCode.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        var airExport = (await db.VAirExportAwbs
+            .Where(a => a.CreateDateTime >= CutoffDate
+                     && new[] { "AE", "PAE", "JAE", "KAE" }.Contains(a.JobType)
+                     && a.ShipmentType != "M"
+                     && a.StatusCode != "DEL"
+                     && codes.Contains(a.CustomerCode))
+            .OrderByDescending(a => a.CreateDateTime)
+            .ToListAsync(ct))
+            .Select(a => MapAirExport(a))
+            .ToList();
+
+        var airImport = (await db.VAirImportAwbs
+            .Where(a => a.CreateDateTime >= CutoffDate
+                     && new[] { "AI", "PAI", "JAI", "KAI" }.Contains(a.JobType)
+                     && a.StatusCode != "DEL"
+                     && codes.Contains(a.CustomerCode))
+            .OrderByDescending(a => a.CreateDateTime)
+            .ToListAsync(ct))
+            .Select(a => MapAirImport(a))
+            .ToList();
+
+        var seaExport = (await db.VSeaExportBillofLaddings
+            .Where(b => b.CreateDateTime >= CutoffDate
+                     && b.StatusCode != "DEL"
+                     && codes.Contains(b.CustomerCode))
+            .OrderByDescending(b => b.CreateDateTime)
+            .ToListAsync(ct))
+            .Select(b => MapSeaExport(b))
+            .ToList();
+
+        var seaImport = (await db.VSeaImportBillofLaddings
+            .Where(b => b.CreateDateTime >= CutoffDate
+                     && b.StatusCode != "DEL"
+                     && codes.Contains(b.CustomerCode))
+            .OrderByDescending(b => b.CreateDateTime)
+            .ToListAsync(ct))
+            .Select(b => MapSeaImport(b))
+            .ToList();
+
+        return airExport
+            .Concat(airImport)
+            .Concat(seaExport)
+            .Concat(seaImport)
+            .OrderByDescending(r => r.Eta);
+    }
+
+    // ── Mapping ─────────────────────────────────────────────────────────────
+
+    private static ShipmentDto MapAirExport(Models.VAirExportAwb a) => new()
+    {
+        Id             = a.JobNo ?? a.AwbNo ?? string.Empty,
+        Service        = "AIR",
+        ImportOrExport = "Export",
+        Status         = MapStatus(a.StatusCode, a.CustomsClearDate),
+        Origin         = FormatAirport(a.AirportDeptCode, a.AirportDeptName),
+        Destination    = FormatAirport(a.AirportDestCode, a.AirportDestName),
+        Eta             = (a.EtaDate4 ?? a.EtaDate3 ?? a.EtaDate2 ?? a.EtaDate1)?.ToString("yyyy-MM-dd"),
+        CreatedDateTime = a.CreateDateTime.ToString("yyyy-MM-dd"),
+        Refs            = BuildAirRefs(a.AwbNo, a.MawbNo, a.BookingNo),
+        CustomsStatus   = MapCustomsStatus(a.StatusCode, a.CustomsClearDate),
+    };
+
+    private static ShipmentDto MapAirImport(Models.VAirImportAwb a) => new()
+    {
+        Id             = a.JobNo ?? a.AwbNo ?? string.Empty,
+        Service        = "AIR",
+        ImportOrExport = "Import",
+        Status         = MapStatus(a.StatusCode, a.CustomsClearDate),
+        Origin         = a.OriginCode ?? string.Empty,
+        Destination    = FormatAirport(a.DestCode, a.DestName),
+        Eta             = (a.EtaDate3 ?? a.EtaDate2 ?? a.EtaDate1)?.ToString("yyyy-MM-dd"),
+        CreatedDateTime = a.CreateDateTime.ToString("yyyy-MM-dd"),
+        Refs            = BuildAirRefs(a.AwbNo, a.MawbNo, a.ExportBookingNo),
+        CustomsStatus   = MapCustomsStatus(a.StatusCode, a.CustomsClearDate),
+    };
+
+    private static ShipmentDto MapSeaExport(Models.VSeaExportBillofLadding b) => new()
+    {
+        Id             = b.JobNo ?? b.BlNo ?? string.Empty,
+        Service        = "SEA",
+        ImportOrExport = "Export",
+        Status         = MapStatus(b.StatusCode, b.CustomsClearDate),
+        Origin         = b.OriginCode ?? string.Empty,
+        Destination    = b.DestCode ?? string.Empty,
+        Eta             = b.EtaDate?.ToString("yyyy-MM-dd"),
+        CreatedDateTime = b.CreateDateTime.ToString("yyyy-MM-dd"),
+        Refs            = BuildSeaRefs(b.BlNo, null, b.BookingNo),
+        CustomsStatus   = MapCustomsStatus(b.StatusCode, b.CustomsClearDate),
+    };
+
+    private static ShipmentDto MapSeaImport(Models.VSeaImportBillofLadding b) => new()
+    {
+        Id             = b.JobNo ?? b.BlNo ?? string.Empty,
+        Service        = "SEA",
+        ImportOrExport = "Import",
+        Status         = MapStatus(b.StatusCode, b.CustomsClearDate),
+        Origin         = b.OriginCode ?? string.Empty,
+        Destination    = b.DestCode ?? string.Empty,
+        Eta             = b.EtaDate?.ToString("yyyy-MM-dd"),
+        CreatedDateTime = b.CreateDateTime.ToString("yyyy-MM-dd"),
+        Refs            = BuildSeaRefs(b.BlNo, b.HblNo, b.BookingNo),
+        CustomsStatus   = MapCustomsStatus(b.StatusCode, b.CustomsClearDate),
+    };
+
+    private static List<string> BuildAirRefs(string? awb, string? mawb, string? booking)
+    {
+        var refs = new List<string>();
+        if (!string.IsNullOrWhiteSpace(awb))     refs.Add($"AWB {awb}");
+        if (!string.IsNullOrWhiteSpace(mawb))    refs.Add($"MAWB {mawb}");
+        if (!string.IsNullOrWhiteSpace(booking)) refs.Add($"Booking {booking}");
+        return refs;
+    }
+
+    private static List<string> BuildSeaRefs(string? bl, string? hbl, string? booking)
+    {
+        var refs = new List<string>();
+        if (!string.IsNullOrWhiteSpace(bl))      refs.Add($"BL {bl}");
+        if (!string.IsNullOrWhiteSpace(hbl))     refs.Add($"HBL {hbl}");
+        if (!string.IsNullOrWhiteSpace(booking)) refs.Add($"Booking {booking}");
+        return refs;
+    }
+
+    private static string FormatAirport(string? code, string? name)
+    {
+        if (string.IsNullOrWhiteSpace(code)) return name ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(name)) return code;
+        return $"{name} ({code})";
+    }
+
+    private static string MapStatus(string? statusCode, DateTime? customsClearDate)
+    {
+        return statusCode?.ToUpperInvariant() switch
+        {
+            "DLV" or "DLVD" or "COMP" => "Delivered",
+            "CUS" or "CUST"           => "In Customs",
+            "HLD" or "HOLD"           => "Delayed",
+            _                         => customsClearDate.HasValue ? "In Customs" : "In Transit",
+        };
+    }
+
+    private static string MapCustomsStatus(string? statusCode, DateTime? customsClearDate)
+    {
+        if (customsClearDate.HasValue) return "Cleared";
+        return statusCode?.ToUpperInvariant() switch
+        {
+            "HLD" or "HOLD" => "Hold",
+            "CUS" or "CUST" => "Pending Docs",
+            _               => "N/A",
+        };
+    }
+}

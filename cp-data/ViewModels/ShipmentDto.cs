@@ -1,0 +1,37 @@
+namespace cp_data.ViewModels;
+
+/// <summary>
+/// Flat DTO consumed by the Shipments page in the frontend.
+/// </summary>
+public class ShipmentDto
+{
+    /// <summary>Primary display identifier (AWB / BL / Job number).</summary>
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>"AIR" | "SEA"</summary>
+    public string Service { get; set; } = string.Empty;
+
+    /// <summary>"Import" | "Export"</summary>
+    public string ImportOrExport { get; set; } = string.Empty;
+
+    /// <summary>"In Transit" | "In Customs" | "Delayed" | "Delivered"</summary>
+    public string Status { get; set; } = string.Empty;
+
+    /// <summary>e.g. "Bangkok (BKK)"</summary>
+    public string Origin { get; set; } = string.Empty;
+
+    /// <summary>e.g. "Singapore (SIN)"</summary>
+    public string Destination { get; set; } = string.Empty;
+
+    /// <summary>ISO date string of ETA (nullable).</summary>
+    public string? Eta { get; set; }
+
+    /// <summary>ISO date string of the record creation date (yyyy-MM-dd).</summary>
+    public string? CreatedDateTime { get; set; }
+
+    /// <summary>Human-readable references shown as pills (AWB, BL, PO, container…).</summary>
+    public List<string> Refs { get; set; } = [];
+
+    /// <summary>"N/A" | "Cleared" | "Pending Docs" | "Hold"</summary>
+    public string CustomsStatus { get; set; } = "N/A";
+}

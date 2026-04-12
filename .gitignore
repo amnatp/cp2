@@ -1,24 +1,71 @@
-# Logs
-logs
+# ── .NET ────────────────────────────────────────────────────────────────────
+
+# Build output
+bin/
+obj/
+out/
+
+# NuGet
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# Rider / VS / VS Code
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+.vscode/
+!.vscode/extensions.json
+
+# Publish
+**/publish/
+**/PublishProfiles/
+
+# Log files
 *.log
+logs/
+
+# Runtime config generated
+launchSettings.json
+
+# Test results
+TestResults/
+coverage/
+*.trx
+*.coveragexml
+
+# Entity Framework migrations backup
+*.dbmdl
+*.jfm
+
+# ── React / Node ─────────────────────────────────────────────────────────────
+
+node_modules/
+dist/
+dist-ssr/
+*.local
+
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# ── Secrets / Environment ────────────────────────────────────────────────────
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+.env
+.env.*
+!.env.example
+appsettings.Development.json
+
+# ── OS ───────────────────────────────────────────────────────────────────────
+
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+Thumbs.db
