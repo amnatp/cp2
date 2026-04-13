@@ -1,445 +1,566 @@
-import React, { useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import {
   ResponsiveContainer,
-  BarChart,
-  Bar,
   LineChart,
   Line,
-  CartesianGrid,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
+  CartesianGrid,
   Tooltip,
+  Legend,
+  ReferenceLine,
 } from "recharts";
 
 const cx = (...xs) => xs.filter(Boolean).join(" ");
 
+const MONTH_ABBR = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+
 const MODE_TABS = [
-  { key: "SEA_AIR", label: "Sea & Air" },
+  { key: "SEA_AIR",      label: "Sea & Air" },
   { key: "CROSS_BORDER", label: "Cross-border" },
 ];
 
-const SEA_AIR_SECTIONS = [
-  { key: "VOLUME", label: "Volume" },
-  { key: "KPI", label: "KPI Summary" },
-  { key: "CUSTOMS", label: "Customs Process Review" },
-  { key: "TRANSPORT", label: "Transportation Performance" },
-  { key: "DELAY", label: "Delay / Error Reasons" },
-];
-
-const CROSS_BORDER_SECTIONS = [
-  { key: "VOLUME", label: "Volume" },
-  { key: "KPI", label: "KPI Summary" },
-  { key: "CUSTOMS", label: "Customs Process Review" },
-];
-
-function Tabs({ items, value, onChange }) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {items.map((t) => (
-        <button
-          key={t.key}
-          onClick={() => onChange(t.key)}
-          className={cx(
-            "rounded-xl px-3 py-2 text-sm font-semibold border",
-            value === t.key
-              ? "bg-slate-900 text-white border-slate-900"
-              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-          )}
-        >
-          {t.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Card({ title, right, children }) {
-  return (
-    <div className="rounded-2xl border bg-white">
-      <div className="flex items-center justify-between gap-3 border-b bg-slate-50 px-4 py-3">
-        <div className="text-sm font-semibold text-slate-800">{title}</div>
-        {right}
-      </div>
-      <div className="p-4">{children}</div>
-    </div>
-  );
-}
-
-function Stat({ title, value, sub }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <div className="text-xs font-semibold text-slate-600">{title}</div>
-      <div className="mt-1 text-2xl font-bold text-slate-900">{value}</div>
-      {sub && <div className="mt-1 text-xs text-slate-500">{sub}</div>}
-    </div>
-  );
-}
-
-/** ===== Demo datasets (replace later with API / real Excel pipeline) ===== */
-const makeTrend = () => [
-  { m: "Aug", otif: 88, clearance: 2.4 },
-  { m: "Sep", otif: 90, clearance: 2.1 },
-  { m: "Oct", otif: 91, clearance: 2.0 },
-  { m: "Nov", otif: 92, clearance: 1.9 },
-  { m: "Dec", otif: 92, clearance: 1.8 },
-];
-
-const makeVolume = () => [
-  { lane: "TH→SG", shipments: 120 },
-  { lane: "CN→TH", shipments: 160 },
-  { lane: "JP→TH", shipments: 80 },
-  { lane: "TH→US", shipments: 70 },
-  { lane: "VN→TH", shipments: 95 },
-];
-
-const makeDelayReasons = (scope) => {
-  if (scope === "EXPORT") {
-    return [
-      { reason: "Documentation", count: 14 },
-      { reason: "Carrier roll-over", count: 9 },
-      { reason: "Port congestion", count: 6 },
-      { reason: "Weather", count: 3 },
-    ];
-  }
-  if (scope === "IMPORT") {
-    return [
-      { reason: "Customs hold", count: 18 },
-      { reason: "Pending permits", count: 10 },
-      { reason: "Inspection queue", count: 7 },
-      { reason: "Container availability", count: 4 },
-    ];
-  }
-  return [
-    { reason: "Customs hold", count: 18 },
-    { reason: "Documentation", count: 12 },
-    { reason: "Port congestion", count: 9 },
-    { reason: "Carrier roll-over", count: 6 },
-    { reason: "Weather", count: 3 },
-  ];
+/* ─── Template KPI structure ─────────────────────────────────────────────────── */
+const TEMPLATE_ITEMS = {
+  SEA_AIR: [
+    // ─ Section ─────────────────────────────────────────────────────────────
+    { type: "section", label: "On-time Shipment Clearing" },
+    { type: "category", criterionId:  1, label: "On-time Customs clearance",                  kpiDays: "3",          targetKpi: "98%" },
+    { type: "sub",      criterionId:  2, label: "- Sea Import - FCL (Container)" },
+    { type: "sub",      criterionId:  3, label: "- Sea Import - FCL (Container) - Actual" },
+    { type: "sub",      criterionId:  4, label: "- Sea Import - LCL (Shipment)" },
+    { type: "sub",      criterionId:  5, label: "- Sea Import - LCL (Shipment) - Actual" },
+    { type: "sub",      criterionId:  6, label: "- Air Import (Shipment)" },
+    { type: "sub",      criterionId:  7, label: "- Air Import (Shipment) - Actual" },
+    { type: "category", criterionId:  8, label: "On time arrival at W/H vs slot time",        kpiDays: "0.5 Hrs.",   targetKpi: "98%" },
+    { type: "sub",      criterionId:  9, label: "- Sea Export (Container)" },
+    { type: "sub",      criterionId: 10, label: "- Sea Export (Container) - Actual" },
+    { type: "sub",      criterionId: 11, label: "- Sea Import (Container)" },
+    { type: "sub",      criterionId: 12, label: "- Sea Import (Container) - Actual" },
+    { type: "category", criterionId: 13, label: "On-time Billing",                            kpiDays: "14",         targetKpi: "98%" },
+    { type: "sub",      criterionId: 14, label: "- Sea Import (Shipment)" },
+    { type: "sub",      criterionId: 15, label: "- Sea Export (Shipment)" },
+    { type: "sub",      criterionId: 16, label: "- Air Import (Shipment)" },
+    { type: "sub",      criterionId: 17, label: "- Air Export (Shipment)" },
+    { type: "category", criterionId: 18, label: "Return entry under BIS19/Status 04 on time", kpiDays: "10",         targetKpi: "98%" },
+    { type: "sub",      criterionId: 19, label: "- Sea Export (Entry)" },
+    { type: "sub",      criterionId: 20, label: "- Air Export (Entry)" },
+    { type: "category", criterionId: 21, label: "Refund Import duty on time",                 kpiDays: "60",         targetKpi: "100%" },
+    { type: "sub",      criterionId: 22, label: "- Re-Export Sea Import (Form D and COO)" },
+    { type: "category", criterionId: 23, label: "Communication and Solution response",        kpiDays: "",           targetKpi: "98%" },
+    { type: "sub",      criterionId: 24, label: "- Contact person responds (Urgently case)",  kpiDays: "24 Hrs." },
+    { type: "sub",      criterionId: 25, label: "- Contact person responds (Normally case)",  kpiDays: "48 Hrs." },
+    // ─ Section ─────────────────────────────────────────────────────────────
+    { type: "section", label: "Accuracy" },
+    { type: "category", criterionId: 26, label: "Billing Accuracy",                           kpiDays: "Hit/Missed", targetKpi: "100%" },
+    { type: "sub",      criterionId: 27, label: "- Sea Import (Shipment)" },
+    { type: "sub",      criterionId: 28, label: "- Sea Export (Shipment)" },
+    { type: "sub",      criterionId: 29, label: "- Air Import (Shipment)" },
+    { type: "sub",      criterionId: 30, label: "- Air Export (Shipment)" },
+    { type: "category", criterionId: 31, label: "Draft customs entry accuracy",               kpiDays: "Hit/Missed", targetKpi: "100%" },
+    { type: "sub",      criterionId: 32, label: "- Sea Import (Entry)" },
+    { type: "sub",      criterionId: 33, label: "- Sea Export (Entry)" },
+    { type: "sub",      criterionId: 34, label: "- Air Import (Entry)" },
+    { type: "sub",      criterionId: 35, label: "- Air Export (Entry)" },
+  ],
+  CROSS_BORDER: [
+    // ─ Section ─────────────────────────────────────────────────────────────
+    { type: "section", label: "On-time Shipment" },
+    { type: "category", criterionId: 36, label: "On-time Delivery",                           kpiDays: "3",          targetKpi: "98%" },
+    { type: "sub",      criterionId: 37, label: "- Cross Border Import" },
+    { type: "sub",      criterionId: 38, label: "- Cross Border Import - Actual" },
+    { type: "sub",      criterionId: 39, label: "- Cross Border Export" },
+    { type: "sub",      criterionId: 40, label: "- Cross Border Export - Actual" },
+    { type: "category", criterionId: 41, label: "On time arrival at W/H vs slot time",        kpiDays: "0.5 Hrs.",   targetKpi: "98%" },
+    { type: "sub",      criterionId: 42, label: "- Cross Border Import" },
+    { type: "sub",      criterionId: 43, label: "- Cross Border Import - Actual" },
+    { type: "sub",      criterionId: 44, label: "- Cross Border Export" },
+    { type: "sub",      criterionId: 45, label: "- Cross Border Export - Actual" },
+    { type: "category", criterionId: 46, label: "On-time Billing",                            kpiDays: "14",         targetKpi: "98%" },
+    { type: "sub",      criterionId: 47, label: "- Cross Border Import" },
+    { type: "sub",      criterionId: 48, label: "- Cross Border Export" },
+    { type: "category", criterionId: 49, label: "Return entry under BIS19/Status 04 on time", kpiDays: "10",         targetKpi: "98%" },
+    { type: "sub",      criterionId: 50, label: "- Cross Border Export (Entry)" },
+    { type: "category", criterionId: 51, label: "Refund Import duty on time",                 kpiDays: "60",         targetKpi: "100%" },
+    { type: "sub",      criterionId: 52, label: "- Cross Border Import (FORM D)" },
+    { type: "sub",      criterionId: 53, label: "- Cross Border Import (FORM AI)" },
+    { type: "category", criterionId: 54, label: "Communication and Solution response",        kpiDays: "",           targetKpi: "98%" },
+    { type: "sub",      criterionId: 55, label: "- Contact person responds (Urgently case)",  kpiDays: "24 Hrs." },
+    { type: "sub",      criterionId: 56, label: "- Contact person responds (Normally case)",  kpiDays: "48 Hrs." },
+    // ─ Section ─────────────────────────────────────────────────────────────
+    { type: "section", label: "Accuracy" },
+    { type: "category", criterionId: 57, label: "Billing Accuracy",                           kpiDays: "Hit/Missed", targetKpi: "100%" },
+    { type: "sub",      criterionId: 58, label: "- Cross Border Import" },
+    { type: "sub",      criterionId: 59, label: "- Cross Border Export" },
+    { type: "category", criterionId: 60, label: "Draft customs entry accuracy",               kpiDays: "Hit/Missed", targetKpi: "100%" },
+    { type: "sub",      criterionId: 61, label: "- Cross Border Import" },
+    { type: "sub",      criterionId: 62, label: "- Cross Border Export" },
+    { type: "category", criterionId: 63, label: "Quality of Container",                       kpiDays: "Hit/Missed", targetKpi: "100%" },
+    { type: "sub",      criterionId: 64, label: "- Import (Reject by SG)" },
+    { type: "sub",      criterionId: 65, label: "- Import (Reject by KERRY)" },
+    { type: "sub",      criterionId: 66, label: "- Export (Reject by GAC TH)" },
+  ],
 };
 
-const makeCustomsCycle = () => [
-  { step: "Submit entry", days: 0.4 },
-  { step: "Doc check", days: 0.6 },
-  { step: "Inspection", days: 0.5 },
-  { step: "Release", days: 0.3 },
-];
+/* ─── helpers ───────────────────────────────────────────────────────────────── */
+function parsePct(pct) {
+  if (pct === null || pct === undefined || pct === "") return null;
+  const s = String(pct).trim();
+  const withSign = s.endsWith("%") ? s.slice(0, -1) : null;
+  const n = Number.parseFloat(withSign ?? s);
+  if (Number.isNaN(n)) return null;
+  if (withSign !== null) return n;
+  if (n >= 0 && n <= 1) return Math.round(n * 10000) / 100;
+  return n;
+}
 
-const makeTransportPerf = () => [
-  { metric: "On-time pickup", pct: 93 },
-  { metric: "On-time delivery", pct: 90 },
-  { metric: "Avg transit time (days)", pct: 6.5 }, // keep as numeric for chart demo
-  { metric: "Damage/claim rate", pct: 0.3 },
-];
+/** No data → default to 0% */
+function effectivePct(pct) {
+  return parsePct(pct) ?? 0;
+}
 
+function fmtPct(n) {
+  if (n === null) return "—";
+  return `${n.toFixed(0)}%`;
+}
+
+function fmtNum(v) {
+  return v != null ? String(v) : "0";
+}
+
+function toMonthLabel(monthNum) {
+  return MONTH_ABBR[monthNum - 1] ?? String(monthNum);
+}
+
+function getPctColor(n) {
+  if (n === null) return "#94a3b8";
+  if (n >= 95)   return "#16a34a";
+  if (n >= 85)   return "#d97706";
+  return "#dc2626";
+}
+
+const CUSTOMER_ID = "MEAJOH,MEAJOH03";
+
+/* ─── Build rows from template + API entries ─────────────────────────────────── */
+function buildRows(mode, entries) {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+
+  const monthCols = Array.from({ length: currentMonth }, (_, i) => ({
+    key: `${currentYear}-${i + 1}`,
+    monthNum: i + 1,
+    label: toMonthLabel(i + 1),
+  }));
+
+  const entryByMonth = {};
+  (entries ?? []).forEach((e) => {
+    const mNum = MONTH_ABBR.indexOf(e.month?.toUpperCase()) + 1;
+    if (mNum > 0) entryByMonth[mNum] = e;
+  });
+
+  function findItem(col, criterionId) {
+    const entry = entryByMonth[col.monthNum];
+    return entry?.items?.find((it) => it.criterionId === criterionId) ?? null;
+  }
+
+  function makeDataRow(type, label, criterionId, kpiDays, targetKpi) {
+    const monthData = monthCols.map((col) => findItem(col, criterionId));
+    let ytdTotal = null, ytdMissed = null;
+    const pctVals = [];
+    monthData.forEach((d) => {
+      if (d !== null) {
+        ytdTotal = (ytdTotal ?? 0) + (d.total ?? 0);
+        ytdMissed = (ytdMissed ?? 0) + (d.missed ?? 0);
+        const p = parsePct(d.pct);
+        if (p !== null) pctVals.push(p);
+      }
+    });
+    const ytdPct = pctVals.length
+      ? pctVals.reduce((s, v) => s + v, 0) / pctVals.length
+      : null;
+    return { type, label, kpiDays: kpiDays ?? "", targetKpi: targetKpi ?? "", monthData, ytdTotal, ytdMissed, ytdPct };
+  }
+
+  const rows = [];
+  (TEMPLATE_ITEMS[mode] ?? []).forEach((item) => {
+    if (item.type === "section") {
+      rows.push({ type: "section", label: item.label });
+    } else if (item.type === "category") {
+      rows.push(makeDataRow("category", item.label, item.criterionId, item.kpiDays, item.targetKpi));
+    } else {
+      rows.push(makeDataRow("sub", item.label, item.criterionId, item.kpiDays ?? "", ""));
+    }
+  });
+
+  return { rows, monthCols, year: currentYear };
+}
+
+/* ─── Section header row ─────────────────────────────────────────────────────*/
+function SectionHeaderRow({ label, colCount }) {
+  return (
+    <tr>
+      <td
+        colSpan={colCount}
+        className="border-b border-t border-slate-200 bg-sky-50 px-3 py-1.5 text-xs font-bold italic underline text-sky-800"
+      >
+        {label}
+      </td>
+    </tr>
+  );
+}
+
+/* ─── Data cell group: Total / Missed / % ────────────────────────────────────*/
+function DataCells({ d, isCategory }) {
+  const n = effectivePct(d?.pct);
+  const color = getPctColor(n);
+  return (
+    <>
+      <td className={cx("px-2 py-1.5 text-center tabular-nums text-xs border-r border-slate-100", isCategory && "font-semibold")}>
+        {fmtNum(d?.total)}
+      </td>
+      <td className={cx("px-2 py-1.5 text-center tabular-nums text-xs border-r border-slate-100", (d?.missed ?? 0) > 0 ? "text-red-600 font-semibold" : "text-slate-400")}>
+        {fmtNum(d?.missed)}
+      </td>
+      <td
+        className="px-2 py-1.5 text-center tabular-nums text-xs font-bold border-r-2 border-slate-200"
+        style={{ color }}
+      >
+        {fmtPct(n)}
+      </td>
+    </>
+  );
+}
+
+/* ─── YTD cell group ──────────────────────────────────────────────────────── */
+function YtdCells({ total, missed, pct, isCategory }) {
+  const n = effectivePct(pct);
+  const color = getPctColor(n);
+  return (
+    <>
+      <td className={cx("px-2 py-1.5 text-center tabular-nums text-xs border-r border-slate-100 bg-amber-50/40", isCategory && "font-semibold")}>
+        {fmtNum(total)}
+      </td>
+      <td className={cx("px-2 py-1.5 text-center tabular-nums text-xs border-r border-slate-100 bg-amber-50/40", (missed ?? 0) > 0 ? "text-red-600 font-semibold" : "text-slate-400")}>
+        {fmtNum(missed)}
+      </td>
+      <td
+        className="px-2 py-1.5 text-center tabular-nums text-xs font-bold bg-amber-50/40"
+        style={{ color }}
+      >
+        {fmtPct(n)}
+      </td>
+    </>
+  );
+}
+
+/* ─── Main page ─────────────────────────────────────────────────────────────── */
 export default function ReportsKpi() {
   const [mode, setMode] = useState("SEA_AIR");
-  const [month, setMonth] = useState("Dec 2025");
+  const [entries, setEntries] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const sectionItems = mode === "SEA_AIR" ? SEA_AIR_SECTIONS : CROSS_BORDER_SECTIONS;
-  const [section, setSection] = useState(sectionItems[0].key);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/kpi?customerId=${encodeURIComponent(CUSTOMER_ID)}`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((data) => {
+        if (!cancelled) {
+          setEntries(Array.isArray(data) ? data : []);
+          setLoading(false);
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setError(e.message);
+          setLoading(false);
+        }
+      });
+    return () => { cancelled = true; };
+  }, []);
 
-  // keep section valid when switching modes
-  React.useEffect(() => {
-    const ok = sectionItems.some((s) => s.key === section);
-    if (!ok) setSection(sectionItems[0].key);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
+  const filteredEntries = useMemo(
+    () => entries.filter((e) => e.service === mode),
+    [entries, mode]
+  );
 
-  const [delayScope, setDelayScope] = useState("ALL"); // ALL | EXPORT | IMPORT
+  const { rows, monthCols, year } = useMemo(() => buildRows(mode, filteredEntries), [mode, filteredEntries]);
 
-  const trend = useMemo(() => makeTrend(), []);
-  const volume = useMemo(() => makeVolume(), []);
-  const delayReasons = useMemo(() => makeDelayReasons(delayScope), [delayScope]);
-  const customsCycle = useMemo(() => makeCustomsCycle(), []);
-  const transportPerf = useMemo(() => makeTransportPerf(), []);
+  const totalColCount = 3 + monthCols.length * 3 + 3;
 
-  const headline = useMemo(() => {
-    if (mode === "SEA_AIR") return { otif: "92%", clearance: "1.8 days", tat: "6.5 days" };
-    return { otif: "90%", clearance: "1.2 days", tat: "2.8 days" };
-  }, [mode]);
+  const avgRow = useMemo(() => {
+    const catRows = rows.filter((r) => r.type === "category");
+    return monthCols.map((_col, ci) => {
+      const vals = catRows.map((r) => parsePct(r.monthData[ci]?.pct)).filter((v) => v !== null);
+      return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
+    });
+  }, [rows, monthCols]);
+
+  const avgYtd = useMemo(() => {
+    const catRows = rows.filter((r) => r.type === "category");
+    const vals = catRows.map((r) => parsePct(r.ytdPct)).filter((v) => v !== null);
+    return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
+  }, [rows]);
+
+  const trendData = useMemo(() =>
+    monthCols.map((col, ci) => ({
+      month: col.label,
+      avg: avgRow[ci] !== null ? Math.round(avgRow[ci] * 10) / 10 : null,
+    })),
+  [monthCols, avgRow]);
+
+  const categoryYtdData = useMemo(() =>
+    rows
+      .filter((r) => r.type === "category")
+      .map((r) => ({
+        name: r.label.length > 30 ? r.label.slice(0, 28) + "…" : r.label,
+        ytd: r.ytdPct !== null ? Math.round(r.ytdPct * 10) / 10 : 0,
+        target: parsePct(r.targetKpi) ?? 98,
+      })),
+  [rows]);
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-4">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Reports & KPIs</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Monthly review structure: Volume → KPI Summary → Process Review → Performance → Delay reasons.
-          </p>
+          <h1 className="text-xl font-bold text-slate-900">Reports &amp; KPIs</h1>
+          <p className="mt-0.5 text-xs text-slate-400">KPI Customs brokerage — monthly performance</p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <select
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-slate-300"
-          >
-            <option>Dec 2025</option>
-            <option>Nov 2025</option>
-            <option>Oct 2025</option>
-          </select>
-
-          <button className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
-            Export KPI Pack
-          </button>
-        </div>
-      </div>
-
-      {/* Mode tabs */}
-      <div className="mt-4">
-        <Tabs items={MODE_TABS} value={mode} onChange={(k) => setMode(k)} />
-      </div>
-
-      {/* Section tabs */}
-      <div className="mt-3">
-        <Tabs items={sectionItems} value={section} onChange={(k) => setSection(k)} />
-      </div>
-
-      {/* Headline KPIs */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Stat title="OTIF" value={headline.otif} sub={`Mode: ${mode === "SEA_AIR" ? "Sea & Air" : "Cross-border"} • ${month}`} />
-        <Stat title="Customs clearance avg." value={headline.clearance} sub="Avg days to release" />
-        <Stat title="End-to-end TAT" value={headline.tat} sub="Order to delivery (avg)" />
-      </div>
-
-      {/* ===== SECTION CONTENT ===== */}
-      {section === "VOLUME" && (
-        <div className="mt-4 grid gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-6">
-            <Card title="Volume by lane">
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={volume}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="lane" />
-                    <YAxis />
-                    <Tooltip />
-                    <Bar dataKey="shipments" name="Shipments" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
-          </div>
-          <div className="lg:col-span-6">
-            <Card title="Volume trend (placeholder)">
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={trend.map((t) => ({ m: t.m, volume: Math.round(80 + t.otif) }))}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="m" />
-                    <YAxis />
-                    <Tooltip />
-                    <Line type="monotone" dataKey="volume" name="Volume index" />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="mt-2 text-xs text-slate-500">
-                Replace “Volume index” with real monthly shipment count / TEU / KG.
-              </div>
-            </Card>
-          </div>
-        </div>
-      )}
-
-      {section === "KPI" && (
-        <div className="mt-4 grid gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <Card title="OTIF & Clearance trend">
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={trend}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="m" />
-                    <YAxis />
-                    <Tooltip />
-                    <Line type="monotone" dataKey="otif" name="OTIF (%)" />
-                    <Line type="monotone" dataKey="clearance" name="Clearance (days)" />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
-          </div>
-
-          <div className="lg:col-span-5">
-            <Card title="KPI Notes (placeholder)">
-              <div className="space-y-3 text-sm text-slate-700">
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <div className="font-semibold text-slate-900">Highlights</div>
-                  <ul className="mt-1 list-disc pl-5">
-                    <li>OTIF stable vs last month</li>
-                    <li>Clearance improving with pre-alert checklist</li>
-                  </ul>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <div className="font-semibold text-slate-900">Risks</div>
-                  <ul className="mt-1 list-disc pl-5">
-                    <li>Delays concentrated in a few lanes</li>
-                    <li>Documentation gaps causing customs holds</li>
-                  </ul>
-                </div>
-              </div>
-            </Card>
-          </div>
-        </div>
-      )}
-
-      {section === "CUSTOMS" && (
-        <div className="mt-4 grid gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-6">
-            <Card title="Customs cycle time breakdown (days)">
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={customsCycle} layout="vertical" margin={{ left: 12 }}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis type="number" />
-                    <YAxis type="category" dataKey="step" width={140} />
-                    <Tooltip />
-                    <Bar dataKey="days" name="Days" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
-          </div>
-
-          <div className="lg:col-span-6">
-            <Card title="Process review actions (placeholder)">
-              <div className="space-y-3 text-sm text-slate-700">
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <div className="font-semibold text-slate-900">Top bottlenecks</div>
-                  <ul className="mt-1 list-disc pl-5">
-                    <li>Document rework (missing / mismatch)</li>
-                    <li>Inspection queue peaks</li>
-                  </ul>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <div className="font-semibold text-slate-900">Recommendations</div>
-                  <ul className="mt-1 list-disc pl-5">
-                    <li>Pre-alert doc checklist + reminders</li>
-                    <li>Escalation for “Hold” &gt; 24 hours</li>
-                  </ul>
-                </div>
-              </div>
-            </Card>
-          </div>
-        </div>
-      )}
-
-      {section === "TRANSPORT" && mode === "SEA_AIR" && (
-        <div className="mt-4 grid gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <Card title="Transportation performance (KPIs)">
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={transportPerf.map((x) => ({
-                      metric: x.metric,
-                      value: x.pct,
-                    }))}
-                    layout="vertical"
-                    margin={{ left: 18 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis type="number" />
-                    <YAxis type="category" dataKey="metric" width={170} />
-                    <Tooltip />
-                    <Bar dataKey="value" name="Value" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="mt-2 text-xs text-slate-500">
-                Replace “Avg transit time” and “Damage/claim” with real measures and units.
-              </div>
-            </Card>
-          </div>
-
-          <div className="lg:col-span-5">
-            <Card title="Carrier / Lane ranking (placeholder)">
-              <div className="divide-y text-sm">
-                {[
-                  { name: "Carrier A", score: "Best OTIF" },
-                  { name: "Carrier B", score: "Stable" },
-                  { name: "Carrier C", score: "Needs improvement" },
-                ].map((x) => (
-                  <div key={x.name} className="flex items-center justify-between py-3">
-                    <div className="font-semibold text-slate-900">{x.name}</div>
-                    <div className="text-slate-600">{x.score}</div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-        </div>
-      )}
-
-      {section === "DELAY" && mode === "SEA_AIR" && (
-        <div className="mt-4 grid gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <Card
-              title="Delay / Error reasons"
-              right={
-                <div className="flex gap-2">
-                  {["ALL", "EXPORT", "IMPORT"].map((k) => (
-                    <button
-                      key={k}
-                      onClick={() => setDelayScope(k)}
-                      className={cx(
-                        "rounded-lg px-3 py-1.5 text-xs font-semibold border",
-                        delayScope === k
-                          ? "bg-slate-900 text-white border-slate-900"
-                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                      )}
-                    >
-                      {k}
-                    </button>
-                  ))}
-                </div>
-              }
+        <div className="inline-flex gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
+          {MODE_TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setMode(t.key)}
+              className={cx(
+                "rounded-lg px-4 py-1.5 text-sm font-semibold transition-all",
+                mode === t.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+              )}
             >
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={delayReasons} layout="vertical" margin={{ left: 16 }}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis type="number" />
-                    <YAxis type="category" dataKey="reason" width={180} />
-                    <Tooltip />
-                    <Bar dataKey="count" name="Count" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
-          </div>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-          <div className="lg:col-span-5">
-            <Card title="Action summary">
-              <div className="space-y-3 text-sm text-slate-700">
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <div className="font-semibold text-slate-900">What to do next</div>
-                  <ul className="mt-1 list-disc pl-5">
-                    <li>Attach impacted shipments list per reason</li>
-                    <li>Assign owner + SLA per action</li>
-                    <li>Notify customer contacts for “High impact”</li>
-                  </ul>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <div className="font-semibold text-slate-900">Drill-down</div>
-                  <div className="mt-1 text-slate-600">
-                    Next step: link each bar → Shipments list pre-filtered by reason.
-                  </div>
-                </div>
-              </div>
-            </Card>
+      {/* Charts */}
+      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+        {/* Monthly average KPI % trend */}
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800">
+            Monthly average KPI %
+          </div>
+          <div className="p-4">
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trendData} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(v) => (v !== null ? `${v}%` : "—")} />
+                  <ReferenceLine y={98} stroke="#16a34a" strokeDasharray="4 4" label={{ value: "98%", position: "right", fontSize: 10, fill: "#16a34a" }} />
+                  <Line
+                    type="monotone"
+                    dataKey="avg"
+                    name="Avg KPI %"
+                    stroke="#1e293b"
+                    strokeWidth={2}
+                    dot={{ r: 4 }}
+                    connectNulls
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
-      )}
 
-      {/* Cross-border has no TRANSPORT / DELAY in the KPI deck structure.
-          If you want them, we can enable them too. */}
-      {mode === "CROSS_BORDER" && (section === "TRANSPORT" || section === "DELAY") && (
-        <div className="mt-4 rounded-2xl border bg-white p-6 text-sm text-slate-600">
-          This section is not enabled for Cross-border in the current KPI structure. If you want it, tell me and I’ll turn it on.
+        {/* Category YTD performance */}
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800">
+            Category YTD performance
+          </div>
+          <div className="p-4">
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={categoryYtdData}
+                  layout="vertical"
+                  margin={{ top: 0, right: 40, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                  <XAxis type="number" domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 10 }} />
+                  <YAxis type="category" dataKey="name" width={180} tick={{ fontSize: 10 }} />
+                  <Tooltip formatter={(v) => `${v}%`} />
+                  <Legend />
+                  <ReferenceLine x={98} stroke="#16a34a" strokeDasharray="4 4" />
+                  <Bar dataKey="ytd" name="YTD %" fill="#1e293b" radius={[0, 3, 3, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
         </div>
-      )}
+      </div>
+
+      <div className={cx("mt-5 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm", loading && "opacity-50 pointer-events-none")}>
+        {error && (
+          <div className="px-4 py-3 text-xs text-red-600 bg-red-50 border-b border-red-100">
+            Failed to load data: {error}
+          </div>
+        )}
+        <table
+          className="w-full border-collapse text-sm"
+          style={{ minWidth: 380 + monthCols.length * 180 + 180 }}
+        >
+          <thead>
+            {/* Month group headers */}
+            <tr className="bg-slate-700 text-white text-xs">
+              <th
+                rowSpan={2}
+                className="border-r border-slate-600 px-3 py-2 text-left font-semibold align-bottom"
+                style={{ minWidth: 280 }}
+              >
+                KPI Criterion
+              </th>
+              <th
+                rowSpan={2}
+                className="border-r border-slate-600 px-2 py-2 text-center font-semibold align-bottom whitespace-nowrap"
+                style={{ minWidth: 80 }}
+              >
+                KPI (Days)
+              </th>
+              <th
+                rowSpan={2}
+                className="border-r-2 border-slate-500 px-2 py-2 text-center font-semibold align-bottom whitespace-nowrap"
+                style={{ minWidth: 80 }}
+              >
+                Target KPI
+              </th>
+              {monthCols.map((col) => (
+                <th
+                  key={col.key}
+                  colSpan={3}
+                  className="border-r-2 border-slate-500 px-2 py-2 text-center font-bold tracking-wide"
+                >
+                  {col.label} &apos;{String(year).slice(2)}
+                </th>
+              ))}
+              <th colSpan={3} className="bg-amber-700/80 px-2 py-2 text-center font-bold tracking-wide">
+                YTD {year}
+              </th>
+            </tr>
+            {/* Sub-column headers */}
+            <tr className="bg-slate-600 text-white text-[10px] uppercase tracking-wide">
+              {monthCols.map((col) => (
+                <React.Fragment key={col.key}>
+                  <th className="border-r border-slate-500 px-2 py-1.5 text-center w-14">Total</th>
+                  <th className="border-r border-slate-500 px-2 py-1.5 text-center w-14">Missed</th>
+                  <th className="border-r-2 border-slate-400 px-2 py-1.5 text-center w-14">%</th>
+                </React.Fragment>
+              ))}
+              <th className="border-r border-slate-500 bg-amber-800/60 px-2 py-1.5 text-center w-14">Total</th>
+              <th className="border-r border-slate-500 bg-amber-800/60 px-2 py-1.5 text-center w-14">Missed</th>
+              <th className="bg-amber-800/60 px-2 py-1.5 text-center w-14">%</th>
+            </tr>
+          </thead>
+
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((row, ri) => {
+              if (row.type === "section") {
+                return <SectionHeaderRow key={ri} label={row.label} colCount={totalColCount} />;
+              }
+
+              const isCategory = row.type === "category";
+
+              return (
+                <tr
+                  key={ri}
+                  className={cx(
+                    "transition-colors",
+                    isCategory
+                      ? "bg-amber-50/70 hover:bg-amber-50"
+                      : "hover:bg-slate-50/60"
+                  )}
+                >
+                  {/* KPI Criterion */}
+                  <td
+                    className={cx(
+                      "border-r border-slate-200 py-1.5 leading-snug",
+                      isCategory
+                        ? "px-3 text-xs font-bold text-amber-900"
+                        : "pl-8 pr-3 text-xs italic text-slate-500"
+                    )}
+                  >
+                    {row.label}
+                  </td>
+
+                  {/* KPI (Days) */}
+                  <td className={cx(
+                    "border-r border-slate-200 px-2 py-1.5 text-center text-xs tabular-nums",
+                    isCategory ? "font-semibold text-slate-700" : "text-slate-400"
+                  )}>
+                    {row.kpiDays}
+                  </td>
+
+                  {/* Target KPI */}
+                  <td className={cx(
+                    "border-r-2 border-slate-300 px-2 py-1.5 text-center text-xs tabular-nums font-semibold",
+                    isCategory ? "text-sky-700" : "text-slate-300"
+                  )}>
+                    {row.targetKpi}
+                  </td>
+
+                  {row.monthData.map((d, ci) => (
+                    <DataCells key={monthCols[ci].key} d={d} isCategory={isCategory} />
+                  ))}
+
+                  <YtdCells
+                    total={row.ytdTotal}
+                    missed={row.ytdMissed}
+                    pct={row.ytdPct}
+                    isCategory={isCategory}
+                  />
+                </tr>
+              );
+            })}
+          </tbody>
+
+          <tfoot>
+            <tr className="border-t-2 border-slate-300 bg-slate-700 text-white">
+              <td className="px-3 py-2 text-xs font-bold border-r border-slate-600">Average KPI</td>
+              <td className="border-r border-slate-600" />
+              <td className="border-r-2 border-slate-500" />
+              {avgRow.map((avg, ci) => (
+                <React.Fragment key={monthCols[ci].key}>
+                  <td className="border-r border-slate-600" />
+                  <td className="border-r border-slate-600" />
+                  <td
+                    className="px-2 py-2 text-center text-sm font-black tabular-nums border-r-2 border-slate-500"
+                    style={{ color: avg !== null ? getPctColor(avg) : "#94a3b8" }}
+                  >
+                    {avg !== null ? fmtPct(avg) : "—"}
+                  </td>
+                </React.Fragment>
+              ))}
+              <td className="border-r border-slate-600 bg-amber-900/40" />
+              <td className="border-r border-slate-600 bg-amber-900/40" />
+              <td
+                className="px-2 py-2 text-center text-sm font-black tabular-nums bg-amber-900/40"
+                style={{ color: avgYtd !== null ? getPctColor(avgYtd) : "#94a3b8" }}
+              >
+                {avgYtd !== null ? fmtPct(avgYtd) : "—"}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
     </div>
   );
 }

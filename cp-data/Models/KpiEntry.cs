@@ -11,15 +11,13 @@ public partial class KpiEntry
 
     public string Service { get; set; } = null!;
 
-    public string Month { get; set; } = null!;
+    public byte Month { get; set; }
 
     public short Year { get; set; }
 
     public string SubmittedBy { get; set; } = null!;
 
     public DateTime SubmittedAt { get; set; }
-
-    public virtual Customer Customer { get; set; } = null!;
 
     public virtual ICollection<KpiEntryItem> KpiEntryItems { get; set; } = new List<KpiEntryItem>();
 }

@@ -172,6 +172,4 @@ public partial class Customer
     public string? SysfreightCustomerCodes { get; set; }
 
     public string? RegionalCustomerCode { get; set; }
-
-    public virtual ICollection<KpiEntry> KpiEntries { get; set; } = new List<KpiEntry>();
 }

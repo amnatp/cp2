@@ -7,6 +7,10 @@ namespace cp_data.Data;
 
 public partial class OneDatabaseContext : DbContext
 {
+    public OneDatabaseContext()
+    {
+    }
+
     public OneDatabaseContext(DbContextOptions<OneDatabaseContext> options)
         : base(options)
     {
@@ -14,9 +18,13 @@ public partial class OneDatabaseContext : DbContext
 
     public virtual DbSet<Customer> Customers { get; set; }
 
+    public virtual DbSet<KpiCriterion> KpiCriteria { get; set; }
+
     public virtual DbSet<KpiEntry> KpiEntries { get; set; }
 
     public virtual DbSet<KpiEntryItem> KpiEntryItems { get; set; }
+
+    public virtual DbSet<SalesPerformanceItemCharge> SalesPerformanceItemCharges { get; set; }
 
     public virtual DbSet<VAirExportAwb> VAirExportAwbs { get; set; }
 
@@ -27,6 +35,10 @@ public partial class OneDatabaseContext : DbContext
     public virtual DbSet<VSeaExportBillofLadding> VSeaExportBillofLaddings { get; set; }
 
     public virtual DbSet<VSeaImportBillofLadding> VSeaImportBillofLaddings { get; set; }
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
+        => optionsBuilder.UseSqlServer("Data Source=wicelogistics.database.windows.net;database=one_database;user id=manager;password=a[7WoPAhGYo7GA{");
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -270,38 +282,211 @@ public partial class OneDatabaseContext : DbContext
                 .HasColumnName("wice_share_compare_to_total");
         });
 
+        modelBuilder.Entity<KpiCriterion>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__kpi_crit__3214EC07C86A3F6C");
+
+            entity.ToTable("kpi_criterion");
+
+            entity.HasIndex(e => new { e.Service, e.SortOrder }, "IX_kpi_criterion_service");
+
+            entity.Property(e => e.Category).HasMaxLength(200);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.KpiDays).HasMaxLength(20);
+            entity.Property(e => e.SectionGroup).HasMaxLength(100);
+            entity.Property(e => e.Service).HasMaxLength(20);
+            entity.Property(e => e.SubLabel).HasMaxLength(500);
+            entity.Property(e => e.TargetKpi).HasMaxLength(10);
+        });
+
         modelBuilder.Entity<KpiEntry>(entity =>
         {
+            entity.HasKey(e => e.Id).HasName("PK__kpi_entr__3214EC0775FF8F2F");
+
             entity.ToTable("kpi_entry");
 
-            entity.HasIndex(e => new { e.CustomerId, e.Service, e.Year, e.Month }, "IX_kpi_entry_Customer_Service_Year_Month");
+            entity.HasIndex(e => new { e.CustomerId, e.Year, e.Month }, "IX_kpi_entry_customer");
+
+            entity.HasIndex(e => new { e.CustomerId, e.Service, e.Month, e.Year }, "UQ_kpi_entry").IsUnique();
 
             entity.Property(e => e.CustomerId).HasMaxLength(100);
-            entity.Property(e => e.Month).HasMaxLength(10);
-            entity.Property(e => e.Service).HasMaxLength(50);
+            entity.Property(e => e.Service).HasMaxLength(20);
             entity.Property(e => e.SubmittedAt).HasColumnType("datetime");
             entity.Property(e => e.SubmittedBy).HasMaxLength(200);
-
-            entity.HasOne(d => d.Customer).WithMany(p => p.KpiEntries)
-                .HasForeignKey(d => d.CustomerId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_kpi_entry_Customer");
         });
 
         modelBuilder.Entity<KpiEntryItem>(entity =>
         {
+            entity.HasKey(e => e.Id).HasName("PK__kpi_entr__3214EC0725DF3538");
+
             entity.ToTable("kpi_entry_item");
 
-            entity.HasIndex(e => e.KpiEntryId, "IX_kpi_entry_item_kpi_entryId");
+            entity.HasIndex(e => e.KpiEntryId, "IX_kpi_entry_item_entry");
 
-            entity.Property(e => e.KpiEntryId).HasColumnName("kpi_entryId");
-            entity.Property(e => e.Label).HasMaxLength(500);
-            entity.Property(e => e.Pct).HasMaxLength(10);
-            entity.Property(e => e.SectionName).HasMaxLength(200);
+            entity.HasIndex(e => new { e.KpiEntryId, e.KpiCriterionId }, "UQ_kpi_entry_item").IsUnique();
+
+            entity.Property(e => e.Pct).HasColumnType("decimal(5, 2)");
+
+            entity.HasOne(d => d.KpiCriterion).WithMany(p => p.KpiEntryItems)
+                .HasForeignKey(d => d.KpiCriterionId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK__kpi_entry__KpiCr__47326E26");
 
             entity.HasOne(d => d.KpiEntry).WithMany(p => p.KpiEntryItems)
                 .HasForeignKey(d => d.KpiEntryId)
-                .HasConstraintName("FK_kpi_entry_item_kpi_entry");
+                .HasConstraintName("FK__kpi_entry__KpiEn__463E49ED");
+        });
+
+        modelBuilder.Entity<SalesPerformanceItemCharge>(entity =>
+        {
+            entity
+                .HasNoKey()
+                .ToTable("SalesPerformance_ItemCharge");
+
+            entity.Property(e => e.AccCode).HasMaxLength(15);
+            entity.Property(e => e.AccDescription).HasMaxLength(50);
+            entity.Property(e => e.AdvanceCostAmtReferPLSheet)
+                .HasColumnType("decimal(38, 6)")
+                .HasColumnName("AdvanceCostAmt refer P/L Sheet");
+            entity.Property(e => e.AdvanceSellAmtReferPLSheet)
+                .HasColumnType("decimal(38, 6)")
+                .HasColumnName("AdvanceSellAmt refer P/L Sheet");
+            entity.Property(e => e.AgentCode).HasMaxLength(10);
+            entity.Property(e => e.AgentName).HasMaxLength(80);
+            entity.Property(e => e.AwbBlNo).HasMaxLength(30);
+            entity.Property(e => e.BillToCustomer)
+                .HasMaxLength(80)
+                .HasColumnName("Bill to Customer");
+            entity.Property(e => e.BillToCustomerCode)
+                .HasMaxLength(10)
+                .HasColumnName("Bill to Customer (Code)");
+            entity.Property(e => e.Branch).HasMaxLength(20);
+            entity.Property(e => e.CargoType).HasMaxLength(5);
+            entity.Property(e => e.ChargeWeight).HasColumnType("decimal(13, 4)");
+            entity.Property(e => e.ConsigneeCode).HasMaxLength(10);
+            entity.Property(e => e.ConsigneeName).HasMaxLength(80);
+            entity.Property(e => e.CostAmtReferPLSheet)
+                .HasColumnType("decimal(38, 6)")
+                .HasColumnName("CostAmt refer P/L Sheet");
+            entity.Property(e => e.CountryCodeDest)
+                .HasMaxLength(50)
+                .HasColumnName("CountryCode_Dest");
+            entity.Property(e => e.CountryCodeOrigin)
+                .HasMaxLength(50)
+                .HasColumnName("CountryCode_Origin");
+            entity.Property(e => e.CountryNameDest)
+                .HasMaxLength(200)
+                .HasColumnName("CountryName_Dest");
+            entity.Property(e => e.CountryNameOrigin)
+                .HasMaxLength(200)
+                .HasColumnName("CountryName_Origin");
+            entity.Property(e => e.CountryPairCode)
+                .HasMaxLength(103)
+                .HasColumnName("Country-Pair Code");
+            entity.Property(e => e.CountryPairName)
+                .HasMaxLength(403)
+                .HasColumnName("Country-Pair Name");
+            entity.Property(e => e.CreateDateTime).HasColumnType("datetime");
+            entity.Property(e => e.CurrCodeReferPLSheet)
+                .HasMaxLength(3)
+                .HasColumnName("CurrCode refer P/L Sheet");
+            entity.Property(e => e.CurrRateReferPLSheet)
+                .HasColumnType("decimal(17, 10)")
+                .HasColumnName("CurrRate refer P/L Sheet");
+            entity.Property(e => e.Currency)
+                .HasMaxLength(3)
+                .IsUnicode(false);
+            entity.Property(e => e.CustomerCode).HasMaxLength(10);
+            entity.Property(e => e.CustomerName).HasMaxLength(80);
+            entity.Property(e => e.DestCode).HasMaxLength(3);
+            entity.Property(e => e.DestName).HasMaxLength(45);
+            entity.Property(e => e.Eta).HasColumnType("datetime");
+            entity.Property(e => e.Etd).HasColumnType("datetime");
+            entity.Property(e => e.GrossWeight).HasColumnType("decimal(13, 4)");
+            entity.Property(e => e.Incoterm).HasMaxLength(5);
+            entity.Property(e => e.InternalCost)
+                .HasColumnType("decimal(38, 2)")
+                .HasColumnName("Internal_cost");
+            entity.Property(e => e.ItemCode).HasMaxLength(30);
+            entity.Property(e => e.ItemDescription)
+                .HasMaxLength(50)
+                .HasColumnName("Item_Description");
+            entity.Property(e => e.JobNo).HasMaxLength(20);
+            entity.Property(e => e.JobType).HasMaxLength(2);
+            entity.Property(e => e.LocalAdvanceCostAmt)
+                .HasColumnType("decimal(38, 2)")
+                .HasColumnName("Local_AdvanceCostAmt");
+            entity.Property(e => e.LocalAdvanceSellAmt)
+                .HasColumnType("decimal(38, 2)")
+                .HasColumnName("Local_AdvanceSellAmt");
+            entity.Property(e => e.LocalCostAmt)
+                .HasColumnType("decimal(38, 2)")
+                .HasColumnName("Local_CostAmt");
+            entity.Property(e => e.LocalSellAmt)
+                .HasColumnType("decimal(38, 2)")
+                .HasColumnName("Local_SellAmt");
+            entity.Property(e => e.MawbOblNo)
+                .HasMaxLength(30)
+                .HasColumnName("MAwbOblNo");
+            entity.Property(e => e.ModuleCode).HasMaxLength(2);
+            entity.Property(e => e.ModuleDescription)
+                .HasMaxLength(13)
+                .IsUnicode(false)
+                .HasColumnName("Module Description");
+            entity.Property(e => e.OriginCode).HasMaxLength(3);
+            entity.Property(e => e.OriginDestCountryCode)
+                .HasMaxLength(50)
+                .HasColumnName("Origin/ Dest Country Code");
+            entity.Property(e => e.OriginDestCountryName)
+                .HasMaxLength(200)
+                .HasColumnName("Origin/ Dest Country Name");
+            entity.Property(e => e.OriginDestPortCode)
+                .HasMaxLength(3)
+                .HasColumnName("Origin/ Dest Port Code");
+            entity.Property(e => e.OriginDestPortName)
+                .HasMaxLength(45)
+                .HasColumnName("Origin/ Dest Port Name");
+            entity.Property(e => e.OriginName).HasMaxLength(45);
+            entity.Property(e => e.PortPairCode)
+                .HasMaxLength(9)
+                .HasColumnName("Port-pair Code");
+            entity.Property(e => e.PortPairName)
+                .HasMaxLength(93)
+                .HasColumnName("Port-pair Name");
+            entity.Property(e => e.PostDate).HasColumnType("datetime");
+            entity.Property(e => e.Profit).HasColumnType("decimal(38, 2)");
+            entity.Property(e => e.SalesmanCode).HasMaxLength(10);
+            entity.Property(e => e.SalesmanName).HasMaxLength(50);
+            entity.Property(e => e.Sbu)
+                .HasMaxLength(5)
+                .HasColumnName("SBU");
+            entity.Property(e => e.SegmentName)
+                .HasMaxLength(50)
+                .HasColumnName("Segment_Name");
+            entity.Property(e => e.SellAmtReferPLSheet)
+                .HasColumnType("decimal(38, 6)")
+                .HasColumnName("SellAmt refer P/L Sheet");
+            entity.Property(e => e.ShipmentType).HasMaxLength(5);
+            entity.Property(e => e.ShipperCode).HasMaxLength(10);
+            entity.Property(e => e.ShipperName).HasMaxLength(80);
+            entity.Property(e => e.ShippinglineCodeAirlineCode)
+                .HasMaxLength(12)
+                .HasColumnName("ShippinglineCode/ AirlineCode");
+            entity.Property(e => e.StatusCode).HasMaxLength(3);
+            entity.Property(e => e.SubAccDescription)
+                .HasMaxLength(18)
+                .IsUnicode(false)
+                .HasColumnName("Sub_AccDescription");
+            entity.Property(e => e.Team)
+                .HasMaxLength(20)
+                .IsUnicode(false);
+            entity.Property(e => e.TotalTeus).HasColumnName("TotalTEUs");
+            entity.Property(e => e.TotalVolume).HasColumnType("decimal(13, 4)");
+            entity.Property(e => e.TypeOfJob)
+                .HasMaxLength(10)
+                .HasColumnName("Type of job");
+            entity.Property(e => e.VendorCode).HasMaxLength(10);
+            entity.Property(e => e.VendorName).HasMaxLength(80);
         });
 
         modelBuilder.Entity<VAirExportAwb>(entity =>

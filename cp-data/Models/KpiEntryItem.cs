@@ -9,15 +9,15 @@ public partial class KpiEntryItem
 
     public int KpiEntryId { get; set; }
 
-    public string SectionName { get; set; } = null!;
-
-    public string Label { get; set; } = null!;
+    public int KpiCriterionId { get; set; }
 
     public int? Total { get; set; }
 
     public int? Missed { get; set; }
 
-    public string? Pct { get; set; }
+    public decimal? Pct { get; set; }
+
+    public virtual KpiCriterion KpiCriterion { get; set; } = null!;
 
     public virtual KpiEntry KpiEntry { get; set; } = null!;
 }

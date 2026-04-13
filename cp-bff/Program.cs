@@ -13,6 +13,8 @@ builder.Services.AddDbContext<OneDatabaseContext>(opt =>
     opt.UseSqlServer(builder.Configuration.GetConnectionString("OneDatabase")));
 
 builder.Services.AddScoped<IShipmentRepository, ShipmentRepository>();
+builder.Services.AddScoped<IKpiRepository, KpiRepository>();
+builder.Services.AddScoped<IValueSpendingRepository, ValueSpendingRepository>();
 
 var app = builder.Build();
 
@@ -34,5 +36,26 @@ app.MapGet("/api/shipments", async (string customerCode, IShipmentRepository rep
     return Results.Ok(shipments);
 })
 .WithName("GetShipments");
+
+app.MapGet("/api/kpi", async (string customerId, IKpiRepository repo, CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(customerId))
+        return Results.BadRequest("customerId is required.");
+
+    var entries = await repo.GetKpiEntriesAsync(customerId, ct);
+    return Results.Ok(entries);
+})
+.WithName("GetKpi");
+
+app.MapGet("/api/value-spending", async (string customerCode, int? year, IValueSpendingRepository repo, CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(customerCode))
+        return Results.BadRequest("customerCode is required.");
+
+    var y = year ?? DateTime.Now.Year;
+    var rows = await repo.GetValueSpendingAsync(customerCode, y, ct);
+    return Results.Ok(rows);
+})
+.WithName("GetValueSpending");
 
 app.Run();
