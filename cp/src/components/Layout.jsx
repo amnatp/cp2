@@ -1,20 +1,27 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
-
-const cx = (...xs) => xs.filter(Boolean).join(" ");
+import { useMsal } from "@azure/msal-react";
+import { Button } from "@/components/ui/button";
 
 function TopBar() {
+  const { instance, accounts } = useMsal();
+  const displayName = accounts[0]?.name ?? accounts[0]?.username ?? "Account";
+
+  function handleSignOut() {
+    instance.logoutRedirect().catch(console.error);
+  }
+
   return (
-    <div className="sticky top-0 z-20 border-b bg-slate-900 text-white">
+    <div className="sticky top-0 z-20 border-b bg-wice-navy text-white">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
         <div className="flex items-center gap-3">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 font-bold">W</div>
-          <div className="text-sm font-semibold">Customer Portal</div>
+          <div className="grid h-8 w-8 place-items-center rounded-lg bg-wice-orange font-bold text-white text-sm">W</div>
+          <div className="text-sm font-semibold tracking-wide">Customer Portal</div>
         </div>
         <div className="flex items-center gap-2 text-sm text-white/80">
-          <span className="hidden sm:inline">Mead Johnson</span>
+          <span className="hidden sm:inline">{displayName}</span>
           <span className="h-5 w-px bg-white/20" />
-          <button className="rounded-lg px-3 py-1.5 hover:bg-white/10">Account</button>
+          <button className="rounded-lg px-3 py-1.5 text-sm hover:bg-white/10" onClick={handleSignOut}>Sign out</button>
         </div>
       </div>
     </div>
@@ -23,32 +30,30 @@ function TopBar() {
 
 function NavItem({ to, children }) {
   return (
-    <NavLink
-      to={to}
-      className={({ isActive }) =>
-        cx(
-          "rounded-xl px-3 py-2 text-sm font-semibold border",
-          isActive
-            ? "bg-slate-900 text-white border-slate-900"
-            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-        )
-      }
-    >
-      {children}
+    <NavLink to={to}>
+      {({ isActive }) => (
+        <Button
+          variant={isActive ? "default" : "outline"}
+          size="sm"
+          className={isActive ? "" : "text-wice-navy border-border hover:bg-accent"}
+        >
+          {children}
+        </Button>
+      )}
     </NavLink>
   );
 }
 
 export default function Layout({ children }) {
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background">
       <TopBar />
       <div className="mx-auto max-w-6xl px-4 py-6">
         <div className="flex flex-wrap gap-2">
           <NavItem to="/dashboard">Dashboard</NavItem>
           <NavItem to="/shipments">Shipments</NavItem>
-          <NavItem to="/reports-kpi">Reports & KPIs</NavItem>
-          <NavItem to="/spending">Value Spending</NavItem> {/* ✅ add */}
+          <NavItem to="/reports-kpi">Reports &amp; KPIs</NavItem>
+          <NavItem to="/spending">Value Spending</NavItem>
         </div>
 
         <div className="mt-6">{children}</div>

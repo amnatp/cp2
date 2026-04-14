@@ -40,6 +40,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
 
         var seaExport = (await db.VSeaExportBillofLaddings
             .Where(b => b.CreateDateTime >= CutoffDate
+                     && new[] { "SE", "PSE", "JSE", "KSE", "GP", "LC" }.Contains(b.JobType)
                      && b.StatusCode != "DEL"
                      && codes.Contains(b.CustomerCode))
             .OrderByDescending(b => b.CreateDateTime)
@@ -49,6 +50,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
 
         var seaImport = (await db.VSeaImportBillofLaddings
             .Where(b => b.CreateDateTime >= CutoffDate
+                     && new[] { "SI", "PSI", "JSI", "KSI", "GI", "IL", "IF" }.Contains(b.JobType)
                      && b.StatusCode != "DEL"
                      && codes.Contains(b.CustomerCode))
             .OrderByDescending(b => b.CreateDateTime)
@@ -103,6 +105,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Id             = a.JobNo ?? a.AwbNo ?? string.Empty,
         Service        = "AIR",
         ImportOrExport = "Export",
+        JobType        = a.JobType ?? string.Empty,
         Status         = MapStatus(a.StatusCode, a.CustomsClearDate),
         Origin         = FormatAirport(a.AirportDeptCode, a.AirportDeptName),
         Destination    = FormatAirport(a.AirportDestCode, a.AirportDestName),
@@ -118,6 +121,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Service        = "AIR",
         ImportOrExport = "Import",
         Status         = MapStatus(a.StatusCode, a.CustomsClearDate),
+        JobType        = a.JobType ?? string.Empty,
         Origin         = a.OriginCode ?? string.Empty,
         Destination    = FormatAirport(a.DestCode, a.DestName),
         Eta             = (a.EtaDate3 ?? a.EtaDate2 ?? a.EtaDate1)?.ToString("yyyy-MM-dd"),
@@ -131,6 +135,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Id             = b.JobNo ?? b.BlNo ?? string.Empty,
         Service        = "SEA",
         ImportOrExport = "Export",
+        JobType        = b.JobType ?? string.Empty,
         Status         = MapStatus(b.StatusCode, b.CustomsClearDate),
         Origin         = b.OriginCode ?? string.Empty,
         Destination    = b.DestCode ?? string.Empty,
@@ -145,6 +150,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Id             = b.JobNo ?? b.BlNo ?? string.Empty,
         Service        = "SEA",
         ImportOrExport = "Import",
+        JobType        = b.JobType ?? string.Empty,
         Status         = MapStatus(b.StatusCode, b.CustomsClearDate),
         Origin         = b.OriginCode ?? string.Empty,
         Destination    = b.DestCode ?? string.Empty,
@@ -159,6 +165,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Id             = j.JobNo,
         Service        = "CROSS_BORDER",
         ImportOrExport = j.JobType == "DE" ? "Export" : "Import",
+        JobType        = j.JobType ?? string.Empty,
         Status         = MapStatus(j.StatusCode, null),
         Origin         = j.OriginCode ?? j.OriginName ?? string.Empty,
         Destination    = j.DestCode ?? j.DestName ?? string.Empty,
@@ -173,6 +180,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Id             = j.JobNo,
         Service        = "INLAND",
         ImportOrExport = j.JobType == "TE" ? "Export" : "Import",
+        JobType        = j.JobType ?? string.Empty,
         Status         = MapStatus(j.StatusCode, null),
         Origin         = j.OriginCode ?? j.OriginName ?? string.Empty,
         Destination    = j.DestCode ?? j.DestName ?? string.Empty,
@@ -185,8 +193,9 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
     private static ShipmentDto MapCustoms(Models.VJob j) => new()
     {
         Id             = j.JobNo,
-        Service        = j.JobType is "IC" or "EC" ? "AIR" : "SEA",
+        Service        = "CUSTOMS",
         ImportOrExport = j.JobType is "IC" or "CI" ? "Import" : "Export",
+        JobType        = j.JobType ?? string.Empty,
         Status         = "In Customs",
         Origin         = j.OriginCode ?? j.OriginName ?? string.Empty,
         Destination    = j.DestCode ?? j.DestName ?? string.Empty,
