@@ -6,22 +6,47 @@ import { Button } from "@/components/ui/button";
 function TopBar() {
   const { instance, accounts } = useMsal();
   const displayName = accounts[0]?.name ?? accounts[0]?.username ?? "Account";
+  const initial = displayName.charAt(0).toUpperCase();
 
   function handleSignOut() {
     instance.logoutRedirect().catch(console.error);
   }
 
   return (
-    <div className="sticky top-0 z-20 border-b bg-wice-navy text-white">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+    <div
+      className="sticky top-0 z-20 shadow-lg shadow-wice-navy/20"
+      style={{ background: "linear-gradient(135deg, #1A2B4A 0%, #243560 100%)" }}
+    >
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
         <div className="flex items-center gap-3">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-wice-orange font-bold text-white text-sm">W</div>
-          <div className="text-sm font-semibold tracking-wide">Customer Portal</div>
+          <div
+            className="grid h-10 w-10 place-items-center rounded-xl font-black text-white text-lg shadow-md"
+            style={{ background: "linear-gradient(135deg, #F47920, #d9651a)" }}
+          >
+            W
+          </div>
+          <div>
+            <div className="text-sm font-bold tracking-wider text-white">Customer Portal</div>
+            <div className="text-[10px] font-medium tracking-widest text-white/50 uppercase">WICE Logistics</div>
+          </div>
         </div>
-        <div className="flex items-center gap-2 text-sm text-white/80">
-          <span className="hidden sm:inline">{displayName}</span>
+        <div className="flex items-center gap-3 text-sm">
+          <div className="hidden sm:flex items-center gap-2">
+            <div
+              className="h-7 w-7 rounded-full grid place-items-center text-xs font-bold text-white shadow"
+              style={{ background: "linear-gradient(135deg, #F47920, #d9651a)" }}
+            >
+              {initial}
+            </div>
+            <span className="text-white/90 text-sm">{displayName}</span>
+          </div>
           <span className="h-5 w-px bg-white/20" />
-          <button className="rounded-lg px-3 py-1.5 text-sm hover:bg-white/10" onClick={handleSignOut}>Sign out</button>
+          <button
+            className="rounded-lg px-3 py-1.5 text-sm text-white/80 hover:bg-white/10 hover:text-white transition-colors"
+            onClick={handleSignOut}
+          >
+            Sign out
+          </button>
         </div>
       </div>
     </div>
@@ -33,9 +58,13 @@ function NavItem({ to, children }) {
     <NavLink to={to}>
       {({ isActive }) => (
         <Button
-          variant={isActive ? "default" : "outline"}
+          variant="ghost"
           size="sm"
-          className={isActive ? "" : "text-wice-navy border-border hover:bg-accent"}
+          className={
+            isActive
+              ? "bg-wice-orange text-white shadow-sm hover:bg-wice-orange-dark hover:text-white"
+              : "text-slate-600 hover:text-wice-navy hover:bg-slate-100"
+          }
         >
           {children}
         </Button>
@@ -46,10 +75,13 @@ function NavItem({ to, children }) {
 
 export default function Layout({ children }) {
   return (
-    <div className="min-h-screen bg-background">
+    <div
+      className="min-h-screen"
+      style={{ background: "linear-gradient(160deg, #f8fafc 0%, #eff6ff 55%, #f0f9ff 100%)" }}
+    >
       <TopBar />
       <div className="mx-auto max-w-6xl px-4 py-6">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1 w-fit rounded-2xl bg-white p-1.5 shadow-sm border border-slate-200/80">
           <NavItem to="/dashboard">Dashboard</NavItem>
           <NavItem to="/shipments">Shipments</NavItem>
           <NavItem to="/reports-kpi">Reports &amp; KPIs</NavItem>

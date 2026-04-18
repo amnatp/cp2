@@ -16,9 +16,21 @@ function SectionHeaderRow({ label, colCount }) {
   );
 }
 
-function DataCells({ d, isCategory }) {
+function PctBadge({ n, target }) {
+  const color = getPctColor(n, target);
+  if (n === null || n === undefined) return <span className="text-slate-400 text-xs">—</span>;
+  return (
+    <span
+      className="inline-block rounded-md px-1.5 py-0.5 text-[11px] font-black text-white tabular-nums"
+      style={{ backgroundColor: color }}
+    >
+      {fmtPct(n)}
+    </span>
+  );
+}
+
+function DataCells({ d, isCategory, targetKpi }) {
   const n = effectivePct(d?.pct);
-  const color = getPctColor(n);
   return (
     <>
       <td className={cx("px-2 py-1.5 text-center tabular-nums text-xs border-r border-slate-100", isCategory && "font-semibold")}>
@@ -27,19 +39,15 @@ function DataCells({ d, isCategory }) {
       <td className={cx("px-2 py-1.5 text-center tabular-nums text-xs border-r border-slate-100", (d?.missed ?? 0) > 0 ? "text-red-600 font-semibold" : "text-slate-400")}>
         {fmtNum(d?.missed)}
       </td>
-      <td
-        className="px-2 py-1.5 text-center tabular-nums text-xs font-bold border-r-2 border-slate-200"
-        style={{ color }}
-      >
-        {fmtPct(n)}
+      <td className="px-2 py-1.5 text-center border-r-2 border-slate-200">
+        {d ? <PctBadge n={n} target={targetKpi} /> : <span className="text-slate-300 text-xs">—</span>}
       </td>
     </>
   );
 }
 
-function YtdCells({ total, missed, pct, isCategory }) {
+function YtdCells({ total, missed, pct, isCategory, targetKpi }) {
   const n = effectivePct(pct);
-  const color = getPctColor(n);
   return (
     <>
       <td className={cx("px-2 py-1.5 text-center tabular-nums text-xs border-r border-slate-100 bg-amber-50/40", isCategory && "font-semibold")}>
@@ -48,11 +56,8 @@ function YtdCells({ total, missed, pct, isCategory }) {
       <td className={cx("px-2 py-1.5 text-center tabular-nums text-xs border-r border-slate-100 bg-amber-50/40", (missed ?? 0) > 0 ? "text-red-600 font-semibold" : "text-slate-400")}>
         {fmtNum(missed)}
       </td>
-      <td
-        className="px-2 py-1.5 text-center tabular-nums text-xs font-bold bg-amber-50/40"
-        style={{ color }}
-      >
-        {fmtPct(n)}
+      <td className="px-2 py-1.5 text-center bg-amber-50/40">
+        {total !== null ? <PctBadge n={n} target={targetKpi} /> : <span className="text-slate-300 text-xs">—</span>}
       </td>
     </>
   );
@@ -171,7 +176,7 @@ export default function KpiTable({
                 </td>
 
                 {row.monthData.map((d, ci) => (
-                  <DataCells key={monthCols[ci].key} d={d} isCategory={isCategory} />
+                  <DataCells key={monthCols[ci].key} d={d} isCategory={isCategory} targetKpi={row.targetKpi} />
                 ))}
 
                 <YtdCells
@@ -179,6 +184,7 @@ export default function KpiTable({
                   missed={row.ytdMissed}
                   pct={row.ytdPct}
                   isCategory={isCategory}
+                  targetKpi={row.targetKpi}
                 />
               </tr>
             );
@@ -194,21 +200,15 @@ export default function KpiTable({
               <React.Fragment key={monthCols[ci].key}>
                 <td className="border-r border-slate-600" />
                 <td className="border-r border-slate-600" />
-                <td
-                  className="px-2 py-2 text-center text-sm font-black tabular-nums border-r-2 border-slate-500"
-                  style={{ color: avg !== null ? getPctColor(avg) : "#94a3b8" }}
-                >
-                  {avg !== null ? fmtPct(avg) : "—"}
+                <td className="px-2 py-2 text-center border-r-2 border-slate-500">
+                  <PctBadge n={avg} target="98%" />
                 </td>
               </React.Fragment>
             ))}
             <td className="border-r border-slate-600 bg-amber-900/40" />
             <td className="border-r border-slate-600 bg-amber-900/40" />
-            <td
-              className="px-2 py-2 text-center text-sm font-black tabular-nums bg-amber-900/40"
-              style={{ color: avgYtd !== null ? getPctColor(avgYtd) : "#94a3b8" }}
-            >
-              {avgYtd !== null ? fmtPct(avgYtd) : "—"}
+            <td className="px-2 py-2 text-center bg-amber-900/40">
+              <PctBadge n={avgYtd} target="98%" />
             </td>
           </tr>
         </tfoot>

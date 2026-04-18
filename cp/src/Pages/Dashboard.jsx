@@ -32,7 +32,12 @@ export default function Dashboard() {
     <div>
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold">Dashboard</h1>
+          <h1
+            className="text-2xl font-black bg-clip-text text-transparent"
+            style={{ backgroundImage: "linear-gradient(90deg, #1A2B4A 0%, #F47920 100%)" }}
+          >
+            Dashboard
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Overview of shipment performance, current workload, and exceptions.
           </p>

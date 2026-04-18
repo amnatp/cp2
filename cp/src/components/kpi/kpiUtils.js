@@ -28,11 +28,14 @@ export function toMonthLabel(monthNum) {
   return MONTH_ABBR[monthNum - 1] ?? String(monthNum);
 }
 
-export function getPctColor(n) {
-  if (n === null) return "#94a3b8";
-  if (n >= 95)   return "#16a34a";
-  if (n >= 85)   return "#d97706";
-  return "#dc2626";
+/**
+ * Returns pass/fail color based on whether `n` meets `target`.
+ * target: the KPI target string e.g. "98%" or "100%", defaults to 98 if absent.
+ */
+export function getPctColor(n, target) {
+  if (n === null || n === undefined) return "#94a3b8";
+  const t = parsePct(target) ?? 98;
+  return n >= t ? "#16a34a" : "#dc2626"; // green = pass, red = fail
 }
 
 export function buildRows(mode, entries) {

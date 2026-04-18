@@ -66,18 +66,21 @@ function CardFooter({ className, ...props }) {
 // ── StatCard — KPI / metric tiles ────────────────────────────────────────────
 
 function StatCard({ title, value, sub, tone = "default" }) {
-  const toneCard =
-    tone === "good"    ? "bg-emerald-50 border-emerald-200"
-    : tone === "warn"  ? "bg-amber-50 border-amber-200"
-    : tone === "bad"   ? "bg-red-50 border-red-200"
-    : "";
+  const toneStyles = {
+    good:    { card: "from-emerald-50 to-green-50/50 border-emerald-200",  bar: "bg-emerald-500", val: "text-emerald-700" },
+    warn:    { card: "from-amber-50 to-yellow-50/50 border-amber-200",     bar: "bg-amber-500",   val: "text-amber-700" },
+    bad:     { card: "from-red-50 to-rose-50/50 border-red-200",           bar: "bg-red-500",     val: "text-red-700" },
+    default: { card: "from-blue-50/60 to-slate-50 border-slate-200",       bar: "bg-wice-navy",   val: "text-wice-navy" },
+  };
+  const s = toneStyles[tone] ?? toneStyles.default;
 
   return (
-    <Card className={cn("gap-0 py-0 rounded-2xl", toneCard)}>
+    <Card className={cn("gap-0 py-0 rounded-2xl overflow-hidden bg-gradient-to-br shadow-sm hover:shadow-md transition-shadow duration-200", s.card)}>
+      <div className={cn("h-1 w-full", s.bar)} />
       <CardContent className="p-4">
-        <div className="text-xs font-semibold text-muted-foreground">{title}</div>
-        <div className="mt-1 text-2xl font-bold">{value}</div>
-        {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}
+        <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{title}</div>
+        <div className={cn("mt-2 text-3xl font-black", s.val)}>{value}</div>
+        {sub && <div className="mt-1.5 text-xs text-muted-foreground">{sub}</div>}
       </CardContent>
     </Card>
   );

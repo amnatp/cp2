@@ -5,13 +5,20 @@ import {
   Line,
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ReferenceLine,
 } from "recharts";
+import { getPctColor } from "./kpiUtils";
+
+function ColoredDot({ cx, cy, value }) {
+  if (value === null || value === undefined) return null;
+  const color = getPctColor(value, "98%");
+  return <circle cx={cx} cy={cy} r={5} fill={color} stroke="#fff" strokeWidth={1.5} />;
+}
 
 export default function KpiCharts({ trendData, categoryYtdData }) {
   return (
@@ -28,20 +35,21 @@ export default function KpiCharts({ trendData, categoryYtdData }) {
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="month" tick={{ fontSize: 11 }} />
                 <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(v) => (v !== null ? `${v}%` : "—")} />
+                <Tooltip formatter={(v) => (v === null ? "—" : `${v}%`)} />
                 <ReferenceLine
                   y={98}
                   stroke="#16a34a"
                   strokeDasharray="4 4"
-                  label={{ value: "98%", position: "right", fontSize: 10, fill: "#16a34a" }}
+                  label={{ value: "Target 98%", position: "right", fontSize: 10, fill: "#16a34a" }}
                 />
                 <Line
                   type="monotone"
                   dataKey="avg"
                   name="Avg KPI %"
-                  stroke="#1e293b"
+                  stroke="#64748b"
                   strokeWidth={2}
-                  dot={{ r: 4 }}
+                  dot={<ColoredDot />}
+                  activeDot={{ r: 6 }}
                   connectNulls
                 />
               </LineChart>
@@ -76,10 +84,13 @@ export default function KpiCharts({ trendData, categoryYtdData }) {
                   width={180}
                   tick={{ fontSize: 10 }}
                 />
-                <Tooltip formatter={(v) => `${v}%`} />
-                <Legend />
+                <Tooltip formatter={(v, _name, props) => [`${v}%`, `YTD (target: ${props.payload?.target ?? 98}%)`]} />
                 <ReferenceLine x={98} stroke="#16a34a" strokeDasharray="4 4" />
-                <Bar dataKey="ytd" name="YTD %" fill="#1e293b" radius={[0, 3, 3, 0]} />
+                <Bar dataKey="ytd" name="YTD %" radius={[0, 3, 3, 0]}>
+                  {categoryYtdData.map((entry) => (
+                    <Cell key={entry.name} fill={getPctColor(entry.ytd, `${entry.target}%`)} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
