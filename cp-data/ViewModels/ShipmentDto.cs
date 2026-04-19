@@ -41,6 +41,15 @@ public class ShipmentDto
     /// <summary>Customer reference number.</summary>
     public string? CustomerRef { get; set; }
 
+    /// <summary>Shipper name.</summary>
+    public string? ShipperName { get; set; }
+
+    /// <summary>Consignee name.</summary>
+    public string? ConsigneeName { get; set; }
+
+    /// <summary>Commodity description.</summary>
+    public string? Commodity { get; set; }
+
     /// <summary>Raw job type code from the source system (e.g. "AE", "PAE", "AI", "PAI", "SE", "SI", "IC", …).</summary>
     public string JobType { get; set; } = string.Empty;
 }

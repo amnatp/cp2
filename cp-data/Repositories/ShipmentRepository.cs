@@ -129,6 +129,9 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Refs            = BuildAirRefs(a.AwbNo, a.MawbNo, a.BookingNo),
         CustomsStatus   = MapCustomsStatus(a.StatusCode, a.CustomsClearDate),
         CustomerRef     = a.CustomerRefNo,
+        ShipperName     = a.ShipperName,
+        ConsigneeName   = a.ConsigneeName,
+        Commodity       = a.CommodityDescription,
     };
 
     private static ShipmentDto MapAirImport(Models.VAirImportAwb a) => new()
@@ -146,6 +149,9 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Refs            = BuildAirRefs(a.AwbNo, a.MawbNo, a.ExportBookingNo),
         CustomsStatus   = MapCustomsStatus(a.StatusCode, a.CustomsClearDate),
         CustomerRef     = a.CustomerRefNo,
+        ShipperName     = a.ShipperName,
+        ConsigneeName   = a.ConsigneeName,
+        Commodity       = a.CommodityDescription,
     };
 
     private static ShipmentDto MapSeaExport(Models.VSeaExportBillofLadding b) => new()
@@ -163,6 +169,9 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Refs            = BuildSeaRefs(b.BlNo, null, b.BookingNo),
         CustomsStatus   = MapCustomsStatus(b.StatusCode, b.CustomsClearDate),
         CustomerRef     = b.CustomerRefNo,
+        ShipperName     = b.ShipperName,
+        ConsigneeName   = b.ConsigneeName,
+        Commodity       = b.CommodityDescription,
     };
 
     private static ShipmentDto MapSeaImport(Models.VSeaImportBillofLadding b) => new()
@@ -180,6 +189,9 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Refs            = BuildSeaRefs(b.BlNo, b.HblNo, b.BookingNo),
         CustomsStatus   = MapCustomsStatus(b.StatusCode, b.CustomsClearDate),
         CustomerRef     = b.CustomerRefNo,
+        ShipperName     = b.ShipperName,
+        ConsigneeName   = b.ConsigneeName,
+        Commodity       = b.CommodityDescription,
     };
 
     private static ShipmentDto MapCrossBorder(Models.VJob j) => new()
@@ -197,6 +209,9 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Refs            = BuildCrossBorderRefs(j.AwbBlNo, j.HawbHblNo, j.CustomerRefNo),
         CustomsStatus  = "N/A",
         CustomerRef    = j.CustomerRefNo,
+        ShipperName    = j.ShipperName,
+        ConsigneeName  = j.ConsigneeName,
+        Commodity      = j.CommodityDescription,
     };
 
     private static ShipmentDto MapTransport(Models.VJob j) => new()
@@ -214,6 +229,9 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Refs            = BuildCrossBorderRefs(j.AwbBlNo, j.HawbHblNo, j.CustomerRefNo),
         CustomsStatus  = "N/A",
         CustomerRef    = j.CustomerRefNo,
+        ShipperName    = j.ShipperName,
+        ConsigneeName  = j.ConsigneeName,
+        Commodity      = j.CommodityDescription,
     };
 
     private static ShipmentDto MapCustoms(Models.VJob j) => new()
@@ -231,6 +249,9 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Refs            = BuildCrossBorderRefs(j.AwbBlNo, j.HawbHblNo, j.CustomerRefNo),
         CustomsStatus  = "Pending Docs",
         CustomerRef    = j.CustomerRefNo,
+        ShipperName    = j.ShipperName,
+        ConsigneeName  = j.ConsigneeName,
+        Commodity      = j.CommodityDescription,
     };
 
     private static List<string> BuildAirRefs(string? awb, string? mawb, string? booking)

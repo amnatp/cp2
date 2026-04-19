@@ -19,7 +19,7 @@ import {
   TableHead,
   TableCell,
 } from "@/components/ui/table";
-import { ChevronDown, ChevronRight, ChevronUp, ChevronsUpDown } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp, ChevronsUpDown, ChevronLeft, Package, FileText, MapPin, Clock, Tag, Users, Building2, Boxes } from "lucide-react";
 
 function StatusBadge({ status }) {
   const variant =
@@ -38,36 +38,40 @@ function SortIcon({ column }) {
   return null;
 }
 
+function DetailItem({ icon: Icon, label, children }) {
+  return (
+    <div className="flex items-start gap-2.5">
+      <div className="mt-0.5 rounded-md bg-muted p-1.5">
+        <Icon className="h-3.5 w-3.5 text-muted-foreground" />
+      </div>
+      <div className="min-w-0">
+        <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70">{label}</div>
+        <div className="mt-0.5 text-sm font-medium text-foreground">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 function ExpandedDetail({ row }) {
   const s = row.original;
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 px-4 py-4 bg-muted/30 text-sm">
-      <div>
-        <div className="text-xs text-muted-foreground">Job No</div>
-        <div className="font-medium">{s.id}</div>
-      </div>
-      <div>
-        <div className="text-xs text-muted-foreground">Job Type</div>
-        <div className="font-medium">{s.jobType}</div>
-      </div>
-      <div>
-        <div className="text-xs text-muted-foreground">Direction</div>
-        <div className="font-medium">{s.importOrExport}</div>
-      </div>
-      <div>
-        <div className="text-xs text-muted-foreground">Customs Status</div>
-        <div className="font-medium">{s.customsStatus ?? "N/A"}</div>
-      </div>
-      <div>
-        <div className="text-xs text-muted-foreground">Created</div>
-        <div className="font-medium">{formatDate(s.createdDateTime)}</div>
+    <div className="border-l-4 border-wice-orange/60 bg-gradient-to-r from-orange-50/40 to-transparent px-6 py-5 text-sm">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-4">
+        <DetailItem icon={FileText} label="Job No">{s.id}</DetailItem>
+        <DetailItem icon={Package} label="Job Type">{s.jobType}</DetailItem>
+        <DetailItem icon={MapPin} label="Direction">{s.importOrExport}</DetailItem>
+        <DetailItem icon={Tag} label="Customs Status">{s.customsStatus ?? "N/A"}</DetailItem>
+        <DetailItem icon={Building2} label="Shipper">{s.shipperName || "-"}</DetailItem>
+        <DetailItem icon={Users} label="Consignee">{s.consigneeName || "-"}</DetailItem>
+        <DetailItem icon={Boxes} label="Commodity">{s.commodity || "-"}</DetailItem>
+        <DetailItem icon={Clock} label="Created">{formatDate(s.createdDateTime)}</DetailItem>
       </div>
       {(s.refs || []).length > 0 && (
-        <div className="col-span-2 md:col-span-4">
-          <div className="text-xs text-muted-foreground">References</div>
-          <div className="mt-1 flex flex-wrap gap-1.5">
+        <div className="mt-4 pt-3 border-t border-border/50">
+          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70 mb-2">References</div>
+          <div className="flex flex-wrap gap-1.5">
             {s.refs.map((r, i) => (
-              <span key={i} className="inline-flex items-center rounded-md border bg-white px-2 py-0.5 text-xs">
+              <span key={i} className="inline-flex items-center rounded-full border border-border/80 bg-white px-2.5 py-0.5 text-xs font-medium text-foreground shadow-sm">
                 {r}
               </span>
             ))}
@@ -81,36 +85,39 @@ function ExpandedDetail({ row }) {
 const columns = [
   {
     id: "expander",
-    size: 40,
+    size: 36,
+    minSize: 36,
+    maxSize: 36,
     enableSorting: false,
     enableResizing: false,
     header: () => null,
     cell: ({ row }) => (
       <button
         onClick={row.getToggleExpandedHandler()}
-        className="p-1 rounded hover:bg-muted"
+        className="p-1 rounded-md transition-all duration-200 hover:bg-wice-orange/10 hover:text-wice-orange"
       >
-        {row.getIsExpanded()
-          ? <ChevronDown className="h-4 w-4" />
-          : <ChevronRight className="h-4 w-4" />}
+        <ChevronRight className={`h-4 w-4 transition-transform duration-200 ${row.getIsExpanded() ? "rotate-90" : ""}`} />
       </button>
     ),
   },
   {
     accessorKey: "awbBlNo",
     header: "AWB / BL #",
-    size: 200,
-    cell: ({ getValue }) => <div className="font-semibold">{getValue() || "-"}</div>,
+    size: 180,
+    minSize: 120,
+    cell: ({ getValue }) => <div className="font-semibold text-wice-navy">{getValue() || "-"}</div>,
   },
   {
     accessorKey: "customerRef",
     header: "Customer Ref",
-    size: 140,
+    size: 120,
+    minSize: 80,
   },
   {
     accessorKey: "service",
     header: "Service",
-    size: 150,
+    size: 130,
+    minSize: 100,
     cell: ({ row }) => {
       const s = row.original;
       return (
@@ -131,7 +138,8 @@ const columns = [
   {
     accessorKey: "status",
     header: "Status",
-    size: 140,
+    size: 130,
+    minSize: 100,
     cell: ({ row }) => {
       const s = row.original;
       return (
@@ -147,19 +155,22 @@ const columns = [
   {
     accessorKey: "origin",
     header: "Origin",
-    size: 140,
-    cell: ({ getValue }) => <span className="text-muted-foreground">{getValue()}</span>,
+    size: 160,
+    minSize: 100,
+    cell: ({ getValue }) => <span className="text-muted-foreground whitespace-normal">{getValue()}</span>,
   },
   {
     accessorKey: "destination",
     header: "Destination",
-    size: 140,
-    cell: ({ getValue }) => <span className="text-muted-foreground">{getValue()}</span>,
+    size: 160,
+    minSize: 100,
+    cell: ({ getValue }) => <span className="text-muted-foreground whitespace-normal">{getValue()}</span>,
   },
   {
     accessorKey: "eta",
     header: "ETA",
-    size: 120,
+    size: 100,
+    minSize: 80,
     cell: ({ getValue }) => <span className="text-muted-foreground">{formatDate(getValue())}</span>,
     sortingFn: "datetime",
   },
@@ -192,7 +203,7 @@ export default function ShipmentsTable({ rows }) {
   const colCount = table.getVisibleFlatColumns().length;
 
   return (
-    <div className="hidden lg:block mt-4 overflow-hidden rounded-2xl border bg-card">
+    <div className="hidden lg:block mt-4 overflow-hidden rounded-2xl border bg-card shadow-sm">
       <div className="border-b bg-muted/40 px-4 py-3 flex items-center justify-between">
         <span className="text-sm font-semibold">Shipments</span>
         {/* Column visibility toggles */}
@@ -214,7 +225,7 @@ export default function ShipmentsTable({ rows }) {
         </div>
       </div>
 
-      <Table style={{ width: table.getCenterTotalSize() }}>
+      <Table className="w-full table-fixed">
         <TableHeader>
           {table.getHeaderGroups().map((hg) => (
             <TableRow key={hg.id} className="bg-wice-navy hover:bg-wice-navy">
@@ -222,7 +233,7 @@ export default function ShipmentsTable({ rows }) {
                 <TableHead
                   key={header.id}
                   className="text-white relative"
-                  style={{ width: header.getSize() }}
+                  style={{ width: `${(header.getSize() / table.getCenterTotalSize()) * 100}%` }}
                 >
                   {header.isPlaceholder ? null : (
                     <div
@@ -249,9 +260,9 @@ export default function ShipmentsTable({ rows }) {
         <TableBody>
           {table.getRowModel().rows.map((row) => (
             <React.Fragment key={row.id}>
-              <TableRow className={row.getIsExpanded() ? "bg-muted/20" : ""}>
+              <TableRow className={`transition-colors ${row.getIsExpanded() ? "bg-orange-50/40" : "even:bg-muted/30 hover:bg-muted/50"}`}>
                 {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id} style={{ width: cell.column.getSize() }}>
+                  <TableCell key={cell.id} style={{ width: `${(cell.column.getSize() / table.getCenterTotalSize()) * 100}%` }} className="overflow-hidden text-ellipsis">
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </TableCell>
                 ))}
@@ -277,16 +288,16 @@ export default function ShipmentsTable({ rows }) {
 
       {/* Pagination */}
       {table.getPageCount() > 1 && (
-        <div className="flex items-center justify-between border-t px-4 py-3 text-sm">
+        <div className="flex items-center justify-between border-t bg-muted/20 px-4 py-3 text-sm">
           <span className="text-muted-foreground">
-            Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
+            Page <span className="font-semibold text-foreground">{table.getState().pagination.pageIndex + 1}</span> of {table.getPageCount()}
           </span>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
-              Previous
+            <Button size="sm" variant="outline" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()} className="gap-1">
+              <ChevronLeft className="h-4 w-4" /> Previous
             </Button>
-            <Button size="sm" variant="outline" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
-              Next
+            <Button size="sm" variant="outline" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()} className="gap-1">
+              Next <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
         </div>

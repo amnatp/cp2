@@ -19,11 +19,12 @@ function TopBar() {
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
         <div className="flex items-center gap-3">
-          <div
-            className="grid h-10 w-10 place-items-center rounded-xl font-black text-white text-lg shadow-md"
-            style={{ background: "linear-gradient(135deg, #F47920, #d9651a)" }}
-          >
-            W
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white shadow-md">
+            <img
+              src="/images/wice-logo.png"
+              alt="WICE Logistics"
+              className="h-8 w-8 object-contain"
+            />
           </div>
           <div>
             <div className="text-sm font-bold tracking-wider text-white">Customer Portal</div>
