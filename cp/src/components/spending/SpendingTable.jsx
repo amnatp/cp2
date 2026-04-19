@@ -26,9 +26,9 @@ export default function SpendingTable({
         <TableHeader>
           <TableRow className="bg-wice-navy hover:bg-wice-navy">
             <TableHead className="text-white">Category</TableHead>
-            <TableHead className="text-white text-right">Revenue ({selectedMonthLabel})</TableHead>
+            <TableHead className="text-white text-right">Spending ({selectedMonthLabel})</TableHead>
             <TableHead className="text-white text-right">Outlay ({selectedMonthLabel})</TableHead>
-            <TableHead className="text-white text-right">YTD Revenue</TableHead>
+            <TableHead className="text-white text-right">YTD Spending</TableHead>
             <TableHead className="text-white text-right">YTD Outlay</TableHead>
           </TableRow>
         </TableHeader>

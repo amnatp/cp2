@@ -19,7 +19,7 @@ export function formatDate(iso) {
 
 export function matchesQuery(s, q) {
   if (!q) return true;
-  const hay = [s.id, s.origin, s.destination, s.service, s.status, s.customsStatus, ...(s.refs || [])]
+  const hay = [s.id, s.customerRef, s.origin, s.destination, s.service, s.status, s.customsStatus, ...(s.refs || [])]
     .join(" ")
     .toLowerCase();
   return hay.includes(q.toLowerCase().trim());

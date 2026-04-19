@@ -5,8 +5,11 @@ namespace cp_data.ViewModels;
 /// </summary>
 public class ShipmentDto
 {
-    /// <summary>Primary display identifier (AWB / BL / Job number).</summary>
+    /// <summary>Primary display identifier (Job number).</summary>
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>AWB number (air) or BL number (sea/cross-border).</summary>
+    public string? AwbBlNo { get; set; }
 
     /// <summary>"AIR" | "SEA"</summary>
     public string Service { get; set; } = string.Empty;
@@ -34,6 +37,9 @@ public class ShipmentDto
 
     /// <summary>"N/A" | "Cleared" | "Pending Docs" | "Hold"</summary>
     public string CustomsStatus { get; set; } = "N/A";
+
+    /// <summary>Customer reference number.</summary>
+    public string? CustomerRef { get; set; }
 
     /// <summary>Raw job type code from the source system (e.g. "AE", "PAE", "AI", "PAI", "SE", "SI", "IC", …).</summary>
     public string JobType { get; set; } = string.Empty;

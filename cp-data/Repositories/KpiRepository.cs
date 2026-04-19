@@ -12,14 +12,26 @@ file static class MonthAbbr
 
 public interface IKpiRepository
 {
-    Task<IEnumerable<KpiEntryDto>> GetKpiEntriesAsync(string customerIds, CancellationToken ct = default);
+    Task<IEnumerable<KpiEntryDto>> GetKpiEntriesAsync(
+        string customerIds, int page = 1, int pageSize = 200, CancellationToken ct = default);
 }
 
 public class KpiRepository(OneDatabaseContext db) : IKpiRepository
 {
-    public async Task<IEnumerable<KpiEntryDto>> GetKpiEntriesAsync(string customerIds, CancellationToken ct = default)
+    public async Task<IEnumerable<KpiEntryDto>> GetKpiEntriesAsync(
+        string customerIds, int page = 1, int pageSize = 200, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(customerIds))
+            throw new ArgumentException("Customer IDs are required.", nameof(customerIds));
+
+        if (page < 1)     page = 1;
+        if (pageSize < 1) pageSize = 200;
+        if (pageSize > 500) pageSize = 500;
+
         var ids = customerIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (ids.Length == 0)
+            return Enumerable.Empty<KpiEntryDto>();
 
         // Resolve short codes (e.g. "MEAJOH") to full customer IDs via SysfreightCustomerCodes
         var allCustomers = await db.Customers
@@ -44,6 +56,8 @@ public class KpiRepository(OneDatabaseContext db) : IKpiRepository
             .Include(e => e.KpiEntryItems)
             .OrderByDescending(e => e.Year)
             .ThenByDescending(e => e.Month)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(ct);
 
         return entries.Select(e => new KpiEntryDto

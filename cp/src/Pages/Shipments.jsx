@@ -7,8 +7,7 @@ import ShipmentsCards from "../components/shipments/ShipmentsCards";
 import { Button } from "@/components/ui/button";
 import { InlineLoader } from "@/components/ui/spinner";
 import { useAuthFetch } from "@/lib/useAuthFetch";
-
-const CUSTOMER_CODE = "MEAJOH,MEAJOH03";
+import { apiErrorMessage } from "@/lib/utils";
 
 export default function Shipments() {
   const authFetch = useAuthFetch();
@@ -27,12 +26,12 @@ export default function Shipments() {
     setError(null);
     authFetch(`/api/shipments`, { signal: controller.signal })
       .then((res) => {
-        if (!res.ok) throw new Error(`Server error ${res.status}`);
+        if (!res.ok) throw Object.assign(new Error("fetch"), { status: res.status });
         return res.json();
       })
       .then((data) => setShipments(data))
       .catch((err) => {
-        if (err.name !== "AbortError") setError(err.message);
+        if (err.name !== "AbortError") setError(apiErrorMessage(err));
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
@@ -82,7 +81,7 @@ export default function Shipments() {
       <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
         <div>
           {loading && <InlineLoader message="Loading shipments…" />}
-          {error && <span className="text-red-600">Failed to load: {error}</span>}
+          {error && <span className="text-red-600">{error}</span>}
           {!loading && !error && (
             <>Showing <span className="font-semibold text-wice-navy">{filtered.length}</span> shipments</>
           )}

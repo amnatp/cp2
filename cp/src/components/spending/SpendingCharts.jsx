@@ -36,7 +36,7 @@ export default function SpendingCharts({
                   <YAxis />
                   <Tooltip />
                   <Legend />
-                  <Line type="monotone" dataKey="total" name="Revenue" stroke="#1e293b" />
+                  <Line type="monotone" dataKey="total" name="Spending" stroke="#1e293b" />
                   <Line type="monotone" dataKey="outlay" name="Outlay" stroke="#f59e0b" />
                 </LineChart>
               </ResponsiveContainer>
@@ -55,7 +55,7 @@ export default function SpendingCharts({
                   <YAxis type="category" dataKey="category" width={190} />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="amount" name="Revenue" fill="#1e293b" />
+                  <Bar dataKey="amount" name="Spending" fill="#1e293b" />
                   <Bar dataKey="outlay" name="Outlay" fill="#f59e0b" />
                 </BarChart>
               </ResponsiveContainer>
@@ -64,9 +64,9 @@ export default function SpendingCharts({
         </div>
       </div>
 
-      {/* Stacked bar — monthly revenue by category */}
+      {/* Stacked bar — monthly spending by category */}
       <div className="mt-4">
-        <Panel title="Monthly revenue by category">
+        <Panel title="Monthly spending by category">
           <div className="h-72 w-full">
             <ResponsiveContainer width="99%" height={288}>
               <BarChart data={monthlyCategoryData} margin={{ left: 10 }}>

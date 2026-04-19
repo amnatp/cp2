@@ -109,43 +109,94 @@ app.MapGet("/api/me", async (ClaimsPrincipal user, IamContext iam, CancellationT
 .WithName("GetMe");
 
 // ── GET /api/shipments ────────────────────────────────────────────────────────
-app.MapGet("/api/shipments", async (ClaimsPrincipal user, IamContext iam,
-    IShipmentRepository repo, CancellationToken ct) =>
+app.MapGet("/api/shipments", async (int? page, int? pageSize, ClaimsPrincipal user,
+    IamContext iam, IShipmentRepository repo, CancellationToken ct) =>
 {
     var cu = await ResolveCustomer(user, iam, ct);
     if (cu is null || string.IsNullOrWhiteSpace(cu.CustomerCode))
         return Results.Forbid();
 
-    var shipments = await repo.GetShipmentsAsync(cu.CustomerCode, ct);
+    var shipments = await repo.GetShipmentsAsync(cu.CustomerCode, page ?? 1, pageSize ?? 200, ct);
     return Results.Ok(shipments);
 })
 .RequireAuthorization()
 .WithName("GetShipments");
 
 // ── GET /api/kpi ──────────────────────────────────────────────────────────────
-app.MapGet("/api/kpi", async (ClaimsPrincipal user, IamContext iam,
-    IKpiRepository repo, CancellationToken ct) =>
+app.MapGet("/api/kpi", async (int? page, int? pageSize, ClaimsPrincipal user,
+    IamContext iam, IKpiRepository repo, CancellationToken ct) =>
 {
     var cu = await ResolveCustomer(user, iam, ct);
     if (cu is null || string.IsNullOrWhiteSpace(cu.CustomerCode))
         return Results.Forbid();
 
-    var entries = await repo.GetKpiEntriesAsync(cu.CustomerCode, ct);
+    var entries = await repo.GetKpiEntriesAsync(cu.CustomerCode, page ?? 1, pageSize ?? 200, ct);
     return Results.Ok(entries);
 })
 .RequireAuthorization()
 .WithName("GetKpi");
 
+// ── GET /api/dashboard ───────────────────────────────────────────────────────
+app.MapGet("/api/dashboard", async (ClaimsPrincipal user, IamContext iam,
+    IShipmentRepository repo, CancellationToken ct) =>
+{
+    var cu = await ResolveCustomer(user, iam, ct);
+    if (cu is null || string.IsNullOrWhiteSpace(cu.CustomerCode))
+        return Results.Forbid();
+
+    var all = (await repo.GetShipmentsAsync(cu.CustomerCode, page: 1, pageSize: 500, ct)).ToList();
+
+    var byStatus = all
+        .GroupBy(s => s.Status)
+        .ToDictionary(g => g.Key, g => g.Count());
+
+    var inTransit = byStatus.GetValueOrDefault("In Transit", 0);
+    var delayed   = byStatus.GetValueOrDefault("Delayed", 0);
+
+    var exceptions = all
+        .Where(s => s.Status == "Delayed")
+        .Take(5)
+        .Select(s => new { id = s.Id, title = "Shipment delayed", severity = "High" })
+        .ToList<object>();
+
+    var recent = all
+        .OrderByDescending(s => s.CreatedDateTime)
+        .Take(5)
+        .Select(s => new
+        {
+            id     = s.Id,
+            route  = $"{s.Origin} → {s.Destination}",
+            status = s.Status,
+            eta    = s.Eta,
+        })
+        .ToList<object>();
+
+    var donutData = byStatus
+        .Select(kv => new { name = kv.Key, value = kv.Value })
+        .OrderByDescending(d => d.value)
+        .ToList<object>();
+
+    return Results.Ok(new
+    {
+        kpis = new { otif = (int?)null, delayed, clearanceDays = (double?)null, inTransit },
+        donutData,
+        exceptions,
+        recent,
+    });
+})
+.RequireAuthorization()
+.WithName("GetDashboard");
+
 // ── GET /api/value-spending ───────────────────────────────────────────────────
-app.MapGet("/api/value-spending", async (int? year, ClaimsPrincipal user,
-    IamContext iam, IValueSpendingRepository repo, CancellationToken ct) =>
+app.MapGet("/api/value-spending", async (int? year, int? page, int? pageSize,
+    ClaimsPrincipal user, IamContext iam, IValueSpendingRepository repo, CancellationToken ct) =>
 {
     var cu = await ResolveCustomer(user, iam, ct);
     if (cu is null || string.IsNullOrWhiteSpace(cu.CustomerCode))
         return Results.Forbid();
 
     var y    = year ?? DateTime.UtcNow.Year;
-    var rows = await repo.GetValueSpendingAsync(cu.CustomerCode, y, ct);
+    var rows = await repo.GetValueSpendingAsync(cu.CustomerCode, y, page ?? 1, pageSize ?? 200, ct);
     return Results.Ok(rows);
 })
 .RequireAuthorization()

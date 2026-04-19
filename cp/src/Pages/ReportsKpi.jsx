@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useMemo, useState } from "react";
 import { PageLoader } from "@/components/ui/spinner";
 import { useAuthFetch } from "@/lib/useAuthFetch";
+import { apiErrorMessage } from "@/lib/utils";
 import { buildRows, parsePct } from "../components/kpi/kpiUtils";
 import KpiModeTabs from "../components/kpi/KpiModeTabs";
 import KpiCharts from "../components/kpi/KpiCharts";
@@ -17,7 +18,7 @@ export default function ReportsKpi() {
     let cancelled = false;
     authFetch(`/api/kpi`)
       .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        if (!r.ok) throw Object.assign(new Error("fetch"), { status: r.status });
         return r.json();
       })
       .then((data) => {
@@ -28,7 +29,7 @@ export default function ReportsKpi() {
       })
       .catch((e) => {
         if (!cancelled) {
-          setError(e.message);
+          setError(apiErrorMessage(e));
           setLoading(false);
         }
       });
@@ -82,7 +83,7 @@ export default function ReportsKpi() {
 
   if (error) return (
     <div className="py-24 text-center text-sm text-destructive">
-      Failed to load KPI data: {error}
+      {error}
     </div>
   );
 

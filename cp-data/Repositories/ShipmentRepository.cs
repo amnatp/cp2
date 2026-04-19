@@ -6,16 +6,28 @@ namespace cp_data.Repositories;
 
 public interface IShipmentRepository
 {
-    Task<IEnumerable<ShipmentDto>> GetShipmentsAsync(string customerCode, CancellationToken ct = default);
+    Task<IEnumerable<ShipmentDto>> GetShipmentsAsync(
+        string customerCode, int page = 1, int pageSize = 200, CancellationToken ct = default);
 }
 
 public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
 {
     private static readonly DateTime CutoffDate = new(2024, 1, 1);
 
-    public async Task<IEnumerable<ShipmentDto>> GetShipmentsAsync(string customerCode, CancellationToken ct = default)
+    public async Task<IEnumerable<ShipmentDto>> GetShipmentsAsync(
+        string customerCode, int page = 1, int pageSize = 200, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(customerCode))
+            throw new ArgumentException("Customer code is required.", nameof(customerCode));
+
+        if (page < 1)     page = 1;
+        if (pageSize < 1) pageSize = 200;
+        if (pageSize > 500) pageSize = 500;
+
         var codes = customerCode.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (codes.Length == 0)
+            return Enumerable.Empty<ShipmentDto>();
 
         var airExport = (await db.VAirExportAwbs
             .Where(a => a.CreateDateTime >= CutoffDate
@@ -95,7 +107,9 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
             .Concat(crossBorder)
             .Concat(transport)
             .Concat(customs)
-            .OrderByDescending(r => r.Eta);
+            .OrderByDescending(r => r.Eta)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize);
     }
 
     // ── Mapping ─────────────────────────────────────────────────────────────
@@ -103,106 +117,120 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
     private static ShipmentDto MapAirExport(Models.VAirExportAwb a) => new()
     {
         Id             = a.JobNo ?? a.AwbNo ?? string.Empty,
+        AwbBlNo        = a.AwbNo,
         Service        = "AIR",
         ImportOrExport = "Export",
         JobType        = a.JobType ?? string.Empty,
         Status         = MapStatus(a.StatusCode, a.CustomsClearDate),
-        Origin         = FormatAirport(a.AirportDeptCode, a.AirportDeptName),
-        Destination    = FormatAirport(a.AirportDestCode, a.AirportDestName),
+        Origin         = a.AirportDeptName ?? a.AirportDeptCode ?? string.Empty,
+        Destination    = a.AirportDestName ?? a.AirportDestCode ?? string.Empty,
         Eta             = (a.EtaDate4 ?? a.EtaDate3 ?? a.EtaDate2 ?? a.EtaDate1)?.ToString("yyyy-MM-dd"),
         CreatedDateTime = a.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildAirRefs(a.AwbNo, a.MawbNo, a.BookingNo),
         CustomsStatus   = MapCustomsStatus(a.StatusCode, a.CustomsClearDate),
+        CustomerRef     = a.CustomerRefNo,
     };
 
     private static ShipmentDto MapAirImport(Models.VAirImportAwb a) => new()
     {
         Id             = a.JobNo ?? a.AwbNo ?? string.Empty,
+        AwbBlNo        = a.AwbNo,
         Service        = "AIR",
         ImportOrExport = "Import",
         Status         = MapStatus(a.StatusCode, a.CustomsClearDate),
         JobType        = a.JobType ?? string.Empty,
-        Origin         = a.OriginCode ?? string.Empty,
-        Destination    = FormatAirport(a.DestCode, a.DestName),
+        Origin         = a.OriginName ?? a.OriginCode ?? string.Empty,
+        Destination    = a.DestName ?? a.DestCode ?? string.Empty,
         Eta             = (a.EtaDate3 ?? a.EtaDate2 ?? a.EtaDate1)?.ToString("yyyy-MM-dd"),
         CreatedDateTime = a.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildAirRefs(a.AwbNo, a.MawbNo, a.ExportBookingNo),
         CustomsStatus   = MapCustomsStatus(a.StatusCode, a.CustomsClearDate),
+        CustomerRef     = a.CustomerRefNo,
     };
 
     private static ShipmentDto MapSeaExport(Models.VSeaExportBillofLadding b) => new()
     {
         Id             = b.JobNo ?? b.BlNo ?? string.Empty,
+        AwbBlNo        = b.BlNo,
         Service        = "SEA",
         ImportOrExport = "Export",
         JobType        = b.JobType ?? string.Empty,
         Status         = MapStatus(b.StatusCode, b.CustomsClearDate),
-        Origin         = b.OriginCode ?? string.Empty,
-        Destination    = b.DestCode ?? string.Empty,
+        Origin         = b.OriginName ?? b.OriginCode ?? string.Empty,
+        Destination    = b.DestName ?? b.DestCode ?? string.Empty,
         Eta             = b.EtaDate?.ToString("yyyy-MM-dd"),
         CreatedDateTime = b.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildSeaRefs(b.BlNo, null, b.BookingNo),
         CustomsStatus   = MapCustomsStatus(b.StatusCode, b.CustomsClearDate),
+        CustomerRef     = b.CustomerRefNo,
     };
 
     private static ShipmentDto MapSeaImport(Models.VSeaImportBillofLadding b) => new()
     {
         Id             = b.JobNo ?? b.BlNo ?? string.Empty,
+        AwbBlNo        = b.BlNo,
         Service        = "SEA",
         ImportOrExport = "Import",
         JobType        = b.JobType ?? string.Empty,
         Status         = MapStatus(b.StatusCode, b.CustomsClearDate),
-        Origin         = b.OriginCode ?? string.Empty,
-        Destination    = b.DestCode ?? string.Empty,
+        Origin         = b.OriginName ?? b.OriginCode ?? string.Empty,
+        Destination    = b.DestName ?? b.DestCode ?? string.Empty,
         Eta             = b.EtaDate?.ToString("yyyy-MM-dd"),
         CreatedDateTime = b.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildSeaRefs(b.BlNo, b.HblNo, b.BookingNo),
         CustomsStatus   = MapCustomsStatus(b.StatusCode, b.CustomsClearDate),
+        CustomerRef     = b.CustomerRefNo,
     };
 
     private static ShipmentDto MapCrossBorder(Models.VJob j) => new()
     {
         Id             = j.JobNo,
+        AwbBlNo        = j.AwbBlNo,
         Service        = "CROSS_BORDER",
         ImportOrExport = j.JobType == "DE" ? "Export" : "Import",
         JobType        = j.JobType ?? string.Empty,
         Status         = MapStatus(j.StatusCode, null),
-        Origin         = j.OriginCode ?? j.OriginName ?? string.Empty,
-        Destination    = j.DestCode ?? j.DestName ?? string.Empty,
+        Origin         = j.OriginName ?? j.OriginCode ?? string.Empty,
+        Destination    = j.DestName ?? j.DestCode ?? string.Empty,
         Eta             = j.Eta?.ToString("yyyy-MM-dd"),
         CreatedDateTime = j.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildCrossBorderRefs(j.AwbBlNo, j.HawbHblNo, j.CustomerRefNo),
         CustomsStatus  = "N/A",
+        CustomerRef    = j.CustomerRefNo,
     };
 
     private static ShipmentDto MapTransport(Models.VJob j) => new()
     {
         Id             = j.JobNo,
+        AwbBlNo        = j.AwbBlNo,
         Service        = "INLAND",
         ImportOrExport = j.JobType == "TE" ? "Export" : "Import",
         JobType        = j.JobType ?? string.Empty,
         Status         = MapStatus(j.StatusCode, null),
-        Origin         = j.OriginCode ?? j.OriginName ?? string.Empty,
-        Destination    = j.DestCode ?? j.DestName ?? string.Empty,
+        Origin         = j.OriginName ?? j.OriginCode ?? string.Empty,
+        Destination    = j.DestName ?? j.DestCode ?? string.Empty,
         Eta             = j.Eta?.ToString("yyyy-MM-dd"),
         CreatedDateTime = j.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildCrossBorderRefs(j.AwbBlNo, j.HawbHblNo, j.CustomerRefNo),
         CustomsStatus  = "N/A",
+        CustomerRef    = j.CustomerRefNo,
     };
 
     private static ShipmentDto MapCustoms(Models.VJob j) => new()
     {
         Id             = j.JobNo,
+        AwbBlNo        = j.AwbBlNo,
         Service        = "CUSTOMS",
         ImportOrExport = j.JobType is "IC" or "CI" ? "Import" : "Export",
         JobType        = j.JobType ?? string.Empty,
         Status         = "In Customs",
-        Origin         = j.OriginCode ?? j.OriginName ?? string.Empty,
-        Destination    = j.DestCode ?? j.DestName ?? string.Empty,
+        Origin         = j.OriginName ?? j.OriginCode ?? string.Empty,
+        Destination    = j.DestName ?? j.DestCode ?? string.Empty,
         Eta             = j.Eta?.ToString("yyyy-MM-dd"),
         CreatedDateTime = j.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildCrossBorderRefs(j.AwbBlNo, j.HawbHblNo, j.CustomerRefNo),
         CustomsStatus  = "Pending Docs",
+        CustomerRef    = j.CustomerRefNo,
     };
 
     private static List<string> BuildAirRefs(string? awb, string? mawb, string? booking)

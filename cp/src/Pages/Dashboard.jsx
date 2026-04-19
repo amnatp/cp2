@@ -1,32 +1,40 @@
-﻿import React, { useMemo } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { PageLoader } from "@/components/ui/spinner";
+import { useAuthFetch } from "@/lib/useAuthFetch";
+import { apiErrorMessage } from "@/lib/utils";
 import DashboardKpiCards from "../components/dashboard/DashboardKpiCards";
 import DashboardStatusDonut from "../components/dashboard/DashboardStatusDonut";
 import DashboardExceptions from "../components/dashboard/DashboardExceptions";
 import DashboardRecent from "../components/dashboard/DashboardRecent";
 
 export default function Dashboard() {
-  const kpis = useMemo(() => ({ otif: 92, delayed: 12, clearanceDays: 1.8, inTransit: 36 }), []);
+  const authFetch = useAuthFetch();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const donutData = useMemo(() => [
-    { name: "In Transit", value: 36 },
-    { name: "In Customs", value: 9 },
-    { name: "Delayed",    value: 12 },
-    { name: "Delivered",  value: 24 },
-  ], []);
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    authFetch("/api/dashboard")
+      .then((r) => {
+        if (!r.ok) throw Object.assign(new Error("fetch"), { status: r.status });
+        return r.json();
+      })
+      .then((d) => { if (!cancelled) { setData(d); setLoading(false); } })
+      .catch((e) => { if (!cancelled) { setError(apiErrorMessage(e)); setLoading(false); } });
+    return () => { cancelled = true; };
+  }, [authFetch]);
 
-  const exceptions = useMemo(() => [
-    { id: "HBL-THBKK-001928", title: "Pending customs documents", severity: "High" },
-    { id: "CB-CN-TH-008122",  title: "Delay: border congestion",  severity: "Medium" },
-    { id: "X7374-3504008",    title: "ETA changed by carrier",    severity: "Low" },
-  ], []);
+  const kpis       = data?.kpis       ?? { otif: null, delayed: 0, clearanceDays: null, inTransit: 0 };
+  const donutData  = data?.donutData  ?? [];
+  const exceptions = data?.exceptions ?? [];
+  const recent     = data?.recent     ?? [];
 
-  const recent = useMemo(() => [
-    { id: "X7374-3504008",    route: "BKK -> SIN",    status: "In Transit", eta: "Feb 02, 2026" },
-    { id: "HBL-THBKK-001928", route: "CNSHA -> USLAX", status: "In Customs", eta: "Feb 08, 2026" },
-    { id: "CB-CN-TH-008122",  route: "SGN -> BKK",    status: "Delayed",    eta: "Jan 30, 2026" },
-  ], []);
+  if (loading) return <PageLoader message="Loading dashboard…" />;
 
   return (
     <div>
@@ -41,6 +49,9 @@ export default function Dashboard() {
           <p className="mt-1 text-sm text-muted-foreground">
             Overview of shipment performance, current workload, and exceptions.
           </p>
+          {error && (
+            <p className="mt-1 text-sm text-destructive">{error}</p>
+          )}
         </div>
         <div className="flex gap-2">
           <Button asChild>

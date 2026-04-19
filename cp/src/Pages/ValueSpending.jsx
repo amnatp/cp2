@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useMemo, useState } from "react";
 import { PageLoader } from "@/components/ui/spinner";
 import { useAuthFetch } from "@/lib/useAuthFetch";
+import { apiErrorMessage } from "@/lib/utils";
 import { CURRENT_YEAR, MONTH_KEYS, money } from "../components/spending/spendingData";
 import SpendingFilters from "../components/spending/SpendingFilters";
 import SpendingCharts from "../components/spending/SpendingCharts";
@@ -21,7 +22,7 @@ export default function ValueSpending() {
     setError(null);
     authFetch(`/api/value-spending?year=${year}`)
       .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        if (!r.ok) throw Object.assign(new Error("fetch"), { status: r.status });
         return r.json();
       })
       .then((data) => {
@@ -32,7 +33,7 @@ export default function ValueSpending() {
       })
       .catch((e) => {
         if (!cancelled) {
-          setError(e.message);
+          setError(apiErrorMessage(e));
           setLoading(false);
         }
       });
@@ -130,9 +131,9 @@ export default function ValueSpending() {
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card title={`Revenue (${selectedMonthLabel})`} value={money(monthTotal)}  sub="LocalSellAmt" />
+        <Card title={`Spending (${selectedMonthLabel})`} value={money(monthTotal)}  sub="LocalSellAmt" />
         <Card title={`Outlay (${selectedMonthLabel})`}  value={money(monthOutlay)} sub="LocalAdvanceSellAmt" />
-        <Card title="YTD Revenue" value={money(ytdTotal)}  sub="Sum of all months" />
+        <Card title="YTD Spending" value={money(ytdTotal)}  sub="Sum of all months" />
         <Card title="YTD Outlay"  value={money(ytdOutlay)} sub="Sum of all months" />
       </div>
 
