@@ -63,7 +63,7 @@ export default function SpendingTable({
       <Table>
         <TableHeader>
           <TableRow className="bg-wice-navy hover:bg-wice-navy">
-            <TableHead className="text-white">Category</TableHead>
+            <TableHead className="text-white">Transport Mode</TableHead>
             <TableHead className="text-white text-right">Spending ({selectedMonthLabel})</TableHead>
             <TableHead className="text-white text-right">Outlay ({selectedMonthLabel})</TableHead>
             <TableHead className="text-white text-right">YTD Spending</TableHead>

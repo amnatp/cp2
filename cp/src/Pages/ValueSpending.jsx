@@ -20,7 +20,7 @@ export default function ValueSpending() {
   const [laborCustomsMonthly, setLaborCustomsMonthly] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [viewMode, setViewMode] = useState("category");
+  const [viewMode, setViewMode] = useState("chargeGroup");
 
   useEffect(() => {
     let cancelled = false;
@@ -237,7 +237,7 @@ export default function ValueSpending() {
         <div>
           <h1 className="text-xl font-bold text-slate-900">Value Spending Report</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Monthly spending by category (Customs / Transport / Storage / Others).
+            Monthly spending by transport mode (Customs / Transport / Storage / Others).
           </p>
         </div>
         <SpendingFilters year={year} setYear={setYear} monthKey={monthKey} setMonthKey={setMonthKey} />
@@ -246,19 +246,19 @@ export default function ValueSpending() {
       <div className="mt-3 flex items-center gap-1 rounded-lg border bg-muted/40 p-1 w-fit">
         <Button
           size="sm"
-          variant={viewMode === "category" ? "default" : "ghost"}
-          onClick={() => setViewMode("category")}
-          className="text-xs"
-        >
-          By Category
-        </Button>
-        <Button
-          size="sm"
           variant={viewMode === "chargeGroup" ? "default" : "ghost"}
           onClick={() => setViewMode("chargeGroup")}
           className="text-xs"
         >
           By Charge Group
+        </Button>
+        <Button
+          size="sm"
+          variant={viewMode === "category" ? "default" : "ghost"}
+          onClick={() => setViewMode("category")}
+          className="text-xs"
+        >
+          By Transport Mode
         </Button>
       </div>
 
