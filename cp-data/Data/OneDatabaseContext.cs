@@ -16,6 +16,8 @@ public partial class OneDatabaseContext : DbContext
     {
     }
 
+    public virtual DbSet<ChargeItemTh> ChargeItemThs { get; set; }
+
     public virtual DbSet<Customer> Customers { get; set; }
 
     public virtual DbSet<KpiCriterion> KpiCriteria { get; set; }
@@ -42,6 +44,54 @@ public partial class OneDatabaseContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<ChargeItemTh>(entity =>
+        {
+            entity.HasKey(e => e.ItemCode).HasName("PK_chargecode");
+
+            entity.ToTable("ChargeItem_th");
+
+            entity.Property(e => e.ItemCode).HasMaxLength(30);
+            entity.Property(e => e.AttachmentFlag).HasMaxLength(1);
+            entity.Property(e => e.ChargeType).HasMaxLength(5);
+            entity.Property(e => e.ChargeUnit).HasMaxLength(1);
+            entity.Property(e => e.ConsolItemCode).HasMaxLength(30);
+            entity.Property(e => e.CostAccCode).HasMaxLength(15);
+            entity.Property(e => e.CostAmt).HasColumnType("decimal(13, 2)");
+            entity.Property(e => e.CostAnalysisCode).HasMaxLength(10);
+            entity.Property(e => e.CostCenterCode).HasMaxLength(10);
+            entity.Property(e => e.CostPercent).HasColumnType("decimal(13, 2)");
+            entity.Property(e => e.CostVatCode).HasMaxLength(3);
+            entity.Property(e => e.CreateBy).HasMaxLength(50);
+            entity.Property(e => e.CreateDateTime).HasColumnType("datetime");
+            entity.Property(e => e.CurrCode).HasMaxLength(3);
+            entity.Property(e => e.DepartmentCode).HasMaxLength(10);
+            entity.Property(e => e.ItemDescription).HasMaxLength(50);
+            entity.Property(e => e.ItemShortCode).HasMaxLength(10);
+            entity.Property(e => e.JobType).HasMaxLength(10);
+            entity.Property(e => e.LocalName).HasMaxLength(255);
+            entity.Property(e => e.LockVatFlag).HasMaxLength(1);
+            entity.Property(e => e.ProvisionAccCode).HasMaxLength(15);
+            entity.Property(e => e.RecoverableFlag).HasMaxLength(1);
+            entity.Property(e => e.Remark).HasMaxLength(255);
+            entity.Property(e => e.SalesAccCode).HasMaxLength(15);
+            entity.Property(e => e.SalesAnalysisCode).HasMaxLength(10);
+            entity.Property(e => e.SalesCostFlag).HasMaxLength(1);
+            entity.Property(e => e.SalesProvisionAccCode).HasMaxLength(15);
+            entity.Property(e => e.SiteCode).HasMaxLength(20);
+            entity.Property(e => e.SplitByMethod).HasMaxLength(1);
+            entity.Property(e => e.StatusCode).HasMaxLength(3);
+            entity.Property(e => e.UomCode).HasMaxLength(3);
+            entity.Property(e => e.UpdateBy).HasMaxLength(50);
+            entity.Property(e => e.UpdateDateTime).HasColumnType("datetime");
+            entity.Property(e => e.VatCode).HasMaxLength(3);
+            entity.Property(e => e.WholdTaxCode)
+                .HasMaxLength(3)
+                .HasColumnName("WHoldTaxCode");
+            entity.Property(e => e.WholdTaxDescription)
+                .HasMaxLength(20)
+                .HasColumnName("WHoldTaxDescription");
+        });
+
         modelBuilder.Entity<Customer>(entity =>
         {
             entity.ToTable("customer");
