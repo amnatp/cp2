@@ -7,14 +7,20 @@ import SpendingFilters from "../components/spending/SpendingFilters";
 import SpendingCharts from "../components/spending/SpendingCharts";
 import SpendingTable from "../components/spending/SpendingTable";
 import Card from "../components/ui/Card";
+import { Button } from "@/components/ui/button";
 
 export default function ValueSpending() {
   const authFetch = useAuthFetch();
   const [year, setYear] = useState(CURRENT_YEAR);
   const [monthKey, setMonthKey] = useState(() => MONTH_KEYS[new Date().getMonth()].key);
   const [apiRows, setApiRows] = useState([]);
+  const [demurrageMonthly, setDemurrageMonthly] = useState([]);
+  const [detentionMonthly, setDetentionMonthly] = useState([]);
+  const [laborTransportMonthly, setLaborTransportMonthly] = useState([]);
+  const [laborCustomsMonthly, setLaborCustomsMonthly] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [viewMode, setViewMode] = useState("category");
 
   useEffect(() => {
     let cancelled = false;
@@ -27,7 +33,11 @@ export default function ValueSpending() {
       })
       .then((data) => {
         if (!cancelled) {
-          setApiRows(data);
+          setApiRows(data.rows ?? []);
+          setDemurrageMonthly(data.demurrage ?? []);
+          setDetentionMonthly(data.detention ?? []);
+          setLaborTransportMonthly(data.laborTransport ?? []);
+          setLaborCustomsMonthly(data.laborCustoms ?? []);
           setLoading(false);
         }
       })
@@ -43,12 +53,16 @@ export default function ValueSpending() {
   const { rows, totalRow } = useMemo(() => {
     const byCategory = {};
     apiRows.forEach((r) => {
-      if (!byCategory[r.category]) byCategory[r.category] = { rev: {}, out: {} };
+      if (!byCategory[r.category]) byCategory[r.category] = { rev: {}, out: {}, items: {} };
       const b = byCategory[r.category];
       b.rev[r.month] = (b.rev[r.month] ?? 0) + Number(r.amount);
       b.out[r.month] = (b.out[r.month] ?? 0) + Number(r.outlay);
+      const grp = r.chargeGroup || "(Unspecified)";
+      if (!b.items[grp]) b.items[grp] = { rev: {}, out: {} };
+      b.items[grp].rev[r.month] = (b.items[grp].rev[r.month] ?? 0) + Number(r.amount);
+      b.items[grp].out[r.month] = (b.items[grp].out[r.month] ?? 0) + Number(r.outlay);
     });
-    const nonTotal = Object.entries(byCategory).map(([cat, { rev, out }]) => {
+    const nonTotal = Object.entries(byCategory).map(([cat, { rev, out, items }]) => {
       const row = { CATEGORIES: cat };
       let ytdRev = 0, ytdOut = 0;
       MONTH_KEYS.forEach((m) => {
@@ -59,6 +73,21 @@ export default function ValueSpending() {
       });
       row.AMOUNT = ytdRev;
       row.OUTLAY = ytdOut;
+      row.subRows = Object.entries(items)
+        .map(([desc, { rev: iRev, out: iOut }]) => {
+          const sub = { CATEGORIES: desc };
+          let sRev = 0, sOut = 0;
+          MONTH_KEYS.forEach((m) => {
+            sub[m.key] = iRev[m.num] ?? 0;
+            sub[`${m.key}_OUT`] = iOut[m.num] ?? 0;
+            sRev += iRev[m.num] ?? 0;
+            sOut += iOut[m.num] ?? 0;
+          });
+          sub.AMOUNT = sRev;
+          sub.OUTLAY = sOut;
+          return sub;
+        })
+        .sort((a, b) => b.AMOUNT - a.AMOUNT);
       return row;
     });
     const total = { CATEGORIES: "TOTAL", AMOUNT: 0, OUTLAY: 0 };
@@ -71,6 +100,30 @@ export default function ValueSpending() {
     return { rows: nonTotal, totalRow: nonTotal.length ? total : null };
   }, [apiRows]);
 
+  // Charge-group view: flatten all charge groups across categories
+  const chargeGroupRows = useMemo(() => {
+    const byGroup = {};
+    apiRows.forEach((r) => {
+      const grp = r.chargeGroup || "(Unspecified)";
+      if (!byGroup[grp]) byGroup[grp] = { rev: {}, out: {} };
+      byGroup[grp].rev[r.month] = (byGroup[grp].rev[r.month] ?? 0) + Number(r.amount);
+      byGroup[grp].out[r.month] = (byGroup[grp].out[r.month] ?? 0) + Number(r.outlay);
+    });
+    return Object.entries(byGroup).map(([grp, { rev, out }]) => {
+      const row = { CATEGORIES: grp };
+      let ytdRev = 0, ytdOut = 0;
+      MONTH_KEYS.forEach((m) => {
+        row[m.key] = rev[m.num] ?? 0;
+        row[`${m.key}_OUT`] = out[m.num] ?? 0;
+        ytdRev += rev[m.num] ?? 0;
+        ytdOut += out[m.num] ?? 0;
+      });
+      row.AMOUNT = ytdRev;
+      row.OUTLAY = ytdOut;
+      return row;
+    });
+  }, [apiRows]);
+
   const selectedMonthLabel = useMemo(
     () => MONTH_KEYS.find((m) => m.key === monthKey)?.label ?? monthKey,
     [monthKey]
@@ -81,6 +134,44 @@ export default function ValueSpending() {
   const monthOutlay  = useMemo(() => (totalRow ? Number(totalRow[`${monthKey}_OUT`] || 0) : 0), [totalRow, monthKey]);
   const ytdOutlay    = useMemo(() => (totalRow ? Number(totalRow.OUTLAY || 0) : 0), [totalRow]);
 
+  const monthNum = useMemo(() => MONTH_KEYS.find((m) => m.key === monthKey)?.num, [monthKey]);
+
+  const demurrageSpending = useMemo(() => {
+    let month = 0, ytd = 0;
+    demurrageMonthly.forEach((d) => {
+      ytd += Number(d.amount);
+      if (d.month === monthNum) month += Number(d.amount);
+    });
+    return { month, ytd };
+  }, [demurrageMonthly, monthNum]);
+
+  const detentionSpending = useMemo(() => {
+    let month = 0, ytd = 0;
+    detentionMonthly.forEach((d) => {
+      ytd += Number(d.amount);
+      if (d.month === monthNum) month += Number(d.amount);
+    });
+    return { month, ytd };
+  }, [detentionMonthly, monthNum]);
+
+  const laborTransportSpending = useMemo(() => {
+    let month = 0, ytd = 0;
+    laborTransportMonthly.forEach((d) => {
+      ytd += Number(d.amount);
+      if (d.month === monthNum) month += Number(d.amount);
+    });
+    return { month, ytd };
+  }, [laborTransportMonthly, monthNum]);
+
+  const laborCustomsSpending = useMemo(() => {
+    let month = 0, ytd = 0;
+    laborCustomsMonthly.forEach((d) => {
+      ytd += Number(d.amount);
+      if (d.month === monthNum) month += Number(d.amount);
+    });
+    return { month, ytd };
+  }, [laborCustomsMonthly, monthNum]);
+
   const byCategoryForMonth = useMemo(() =>
     rows
       .map((r) => ({
@@ -89,9 +180,30 @@ export default function ValueSpending() {
         outlay:    Number(r[`${monthKey}_OUT`] || 0),
         ytd:       Number(r.AMOUNT || 0),
         ytdOutlay: Number(r.OUTLAY || 0),
+        subRows:  (r.subRows || []).map((s) => ({
+          category: s.CATEGORIES,
+          amount:    Number(s[monthKey] || 0),
+          outlay:    Number(s[`${monthKey}_OUT`] || 0),
+          ytd:       Number(s.AMOUNT || 0),
+          ytdOutlay: Number(s.OUTLAY || 0),
+        })),
       }))
       .sort((a, b) => b.amount - a.amount),
   [rows, monthKey]);
+
+  const byChargeGroupForMonth = useMemo(() =>
+    chargeGroupRows
+      .map((r) => ({
+        category: r.CATEGORIES,
+        amount:    Number(r[monthKey] || 0),
+        outlay:    Number(r[`${monthKey}_OUT`] || 0),
+        ytd:       Number(r.AMOUNT || 0),
+        ytdOutlay: Number(r.OUTLAY || 0),
+      }))
+      .sort((a, b) => b.amount - a.amount),
+  [chargeGroupRows, monthKey]);
+
+  const activeRows = viewMode === "chargeGroup" ? byChargeGroupForMonth : byCategoryForMonth;
 
   const monthlyTotalsTrend = useMemo(() => {
     if (!totalRow) return [];
@@ -102,14 +214,15 @@ export default function ValueSpending() {
     }));
   }, [totalRow]);
 
-  const categories        = useMemo(() => rows.map((r) => r.CATEGORIES), [rows]);
+  const activeDetailRows = viewMode === "chargeGroup" ? chargeGroupRows : rows;
+  const categories        = useMemo(() => activeDetailRows.map((r) => r.CATEGORIES), [activeDetailRows]);
   const monthlyCategoryData = useMemo(() =>
     MONTH_KEYS.map((m) => {
       const entry = { month: m.label };
-      rows.forEach((r) => { entry[r.CATEGORIES] = Number(r[m.key] || 0); });
+      activeDetailRows.forEach((r) => { entry[r.CATEGORIES] = Number(r[m.key] || 0); });
       return entry;
     }),
-  [rows]);
+  [activeDetailRows]);
 
   if (loading) return <PageLoader message="Loading spending data…" />;
   if (error)   return (
@@ -130,6 +243,25 @@ export default function ValueSpending() {
         <SpendingFilters year={year} setYear={setYear} monthKey={monthKey} setMonthKey={setMonthKey} />
       </div>
 
+      <div className="mt-3 flex items-center gap-1 rounded-lg border bg-muted/40 p-1 w-fit">
+        <Button
+          size="sm"
+          variant={viewMode === "category" ? "default" : "ghost"}
+          onClick={() => setViewMode("category")}
+          className="text-xs"
+        >
+          By Category
+        </Button>
+        <Button
+          size="sm"
+          variant={viewMode === "chargeGroup" ? "default" : "ghost"}
+          onClick={() => setViewMode("chargeGroup")}
+          className="text-xs"
+        >
+          By Charge Group
+        </Button>
+      </div>
+
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card title={`Spending (${selectedMonthLabel})`} value={money(monthTotal)}  sub="LocalSellAmt" />
         <Card title={`Outlay (${selectedMonthLabel})`}  value={money(monthOutlay)} sub="LocalAdvanceSellAmt" />
@@ -137,16 +269,30 @@ export default function ValueSpending() {
         <Card title="YTD Outlay"  value={money(ytdOutlay)} sub="Sum of all months" />
       </div>
 
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card title={`Demurrage (${selectedMonthLabel})`} value={money(demurrageSpending.month)} sub="Monthly demurrage" tone="warn" />
+        <Card title="Demurrage YTD" value={money(demurrageSpending.ytd)} sub="Sum of all months" tone="warn" />
+        <Card title={`Detention (${selectedMonthLabel})`} value={money(detentionSpending.month)} sub="Monthly detention" tone="bad" />
+        <Card title="Detention YTD" value={money(detentionSpending.ytd)} sub="Sum of all months" tone="bad" />
+      </div>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card title={`Labor Transport (${selectedMonthLabel})`} value={money(laborTransportSpending.month)} sub="LocalCostAmt" />
+        <Card title="Labor Transport YTD" value={money(laborTransportSpending.ytd)} sub="Sum of all months" />
+        <Card title={`Labor Customs (${selectedMonthLabel})`} value={money(laborCustomsSpending.month)} sub="LocalCostAmt" />
+        <Card title="Labor Customs YTD" value={money(laborCustomsSpending.ytd)} sub="Sum of all months" />
+      </div>
+
       <SpendingCharts
         monthlyTotalsTrend={monthlyTotalsTrend}
-        byCategoryForMonth={byCategoryForMonth}
+        byCategoryForMonth={activeRows}
         monthlyCategoryData={monthlyCategoryData}
         categories={categories}
         selectedMonthLabel={selectedMonthLabel}
       />
 
       <SpendingTable
-        byCategoryForMonth={byCategoryForMonth}
+        byCategoryForMonth={activeRows}
         monthTotal={monthTotal}
         monthOutlay={monthOutlay}
         ytdTotal={ytdTotal}

@@ -195,9 +195,9 @@ app.MapGet("/api/value-spending", async (int? year, int? page, int? pageSize,
     if (cu is null || string.IsNullOrWhiteSpace(cu.CustomerCode))
         return Results.Forbid();
 
-    var y    = year ?? DateTime.UtcNow.Year;
-    var rows = await repo.GetValueSpendingAsync(cu.CustomerCode, y, page ?? 1, pageSize ?? 200, ct);
-    return Results.Ok(rows);
+    var y      = year ?? DateTime.UtcNow.Year;
+    var result = await repo.GetValueSpendingAsync(cu.CustomerCode, y, page ?? 1, pageSize ?? 200, ct);
+    return Results.Ok(result);
 })
 .RequireAuthorization()
 .WithName("GetValueSpending");
