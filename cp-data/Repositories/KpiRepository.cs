@@ -1,4 +1,5 @@
 using cp_data.Data;
+using cp_data.Models;
 using cp_data.ViewModels;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +15,9 @@ public interface IKpiRepository
 {
     Task<IEnumerable<KpiEntryDto>> GetKpiEntriesAsync(
         string customerIds, int page = 1, int pageSize = 200, CancellationToken ct = default);
+
+    Task<int> UpsertKpiEntryAsync(
+        string customerId, string submittedBy, KpiEntryCreateDto dto, CancellationToken ct = default);
 }
 
 public class KpiRepository(OneDatabaseContext db) : IKpiRepository
@@ -78,5 +82,72 @@ public class KpiRepository(OneDatabaseContext db) : IKpiRepository
                 })
                 .ToList(),
         });
+    }
+
+    public async Task<int> UpsertKpiEntryAsync(
+        string customerId, string submittedBy, KpiEntryCreateDto dto, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(customerId))
+            throw new ArgumentException("Customer ID is required.", nameof(customerId));
+        if (string.IsNullOrWhiteSpace(submittedBy))
+            throw new ArgumentException("SubmittedBy is required.", nameof(submittedBy));
+
+        var existing = await db.KpiEntries
+            .Include(e => e.KpiEntryItems)
+            .FirstOrDefaultAsync(
+                e => e.CustomerId == customerId
+                  && e.Service    == dto.Service
+                  && e.Month      == dto.Month
+                  && e.Year       == dto.Year,
+                ct);
+
+        if (existing is not null)
+        {
+            existing.SubmittedBy = submittedBy;
+            existing.SubmittedAt = DateTime.UtcNow;
+
+            db.KpiEntryItems.RemoveRange(existing.KpiEntryItems);
+
+            foreach (var item in dto.Items)
+            {
+                existing.KpiEntryItems.Add(new KpiEntryItem
+                {
+                    KpiCriterionId = item.CriterionId,
+                    Total          = item.Total,
+                    Missed         = item.Missed,
+                    Pct            = item.Pct,
+                });
+            }
+
+            await db.SaveChangesAsync(ct);
+            return existing.Id;
+        }
+        else
+        {
+            var entry = new KpiEntry
+            {
+                CustomerId  = customerId,
+                Service     = dto.Service,
+                Month       = dto.Month,
+                Year        = dto.Year,
+                SubmittedBy = submittedBy,
+                SubmittedAt = DateTime.UtcNow,
+            };
+
+            foreach (var item in dto.Items)
+            {
+                entry.KpiEntryItems.Add(new KpiEntryItem
+                {
+                    KpiCriterionId = item.CriterionId,
+                    Total          = item.Total,
+                    Missed         = item.Missed,
+                    Pct            = item.Pct,
+                });
+            }
+
+            db.KpiEntries.Add(entry);
+            await db.SaveChangesAsync(ct);
+            return entry.Id;
+        }
     }
 }

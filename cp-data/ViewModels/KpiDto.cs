@@ -18,3 +18,19 @@ public class KpiEntryItemDto
     public int? Missed { get; set; }
     public decimal? Pct { get; set; }
 }
+
+public class KpiEntryCreateDto
+{
+    public string Service { get; set; } = string.Empty;
+    public byte Month { get; set; }
+    public short Year { get; set; }
+    public List<KpiEntryItemCreateDto> Items { get; set; } = [];
+}
+
+public class KpiEntryItemCreateDto
+{
+    public int CriterionId { get; set; }
+    public int? Total { get; set; }
+    public int? Missed { get; set; }
+    public decimal? Pct { get; set; }
+}

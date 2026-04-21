@@ -2,6 +2,7 @@ using System.Security.Claims;
 using cp_data.Data;
 using cp_data.Models;
 using cp_data.Repositories;
+using cp_data.ViewModels;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -135,6 +136,52 @@ app.MapGet("/api/kpi", async (int? page, int? pageSize, ClaimsPrincipal user,
 })
 .RequireAuthorization()
 .WithName("GetKpi");
+
+// ── POST /api/kpi ─────────────────────────────────────────────────────────────
+app.MapPost("/api/kpi", async (KpiEntryCreateDto dto, ClaimsPrincipal user,
+    IamContext iam, OneDatabaseContext db, IKpiRepository repo, CancellationToken ct) =>
+{
+    var cu = await ResolveCustomer(user, iam, ct);
+    if (cu is null || string.IsNullOrWhiteSpace(cu.CustomerCode))
+        return Results.Forbid();
+
+    if (string.IsNullOrWhiteSpace(dto.Service))
+        return Results.BadRequest("Service is required.");
+    if (dto.Month < 1 || dto.Month > 12)
+        return Results.BadRequest("Month must be 1–12.");
+    if (dto.Year < 2000 || dto.Year > 2100)
+        return Results.BadRequest("Year is out of range.");
+
+    // Resolve short customer code to customer.Id in OneDatabase
+    var codes = cu.CustomerCode
+        .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    var allCustomers = await db.Customers
+        .Where(c => c.SysfreightCustomerCodes != null)
+        .Select(c => new { c.Id, c.SysfreightCustomerCodes })
+        .ToListAsync(ct);
+
+    var customerId = allCustomers
+        .Where(c => codes.Any(code =>
+            c.SysfreightCustomerCodes!
+                .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Contains(code, StringComparer.OrdinalIgnoreCase)))
+        .Select(c => c.Id)
+        .FirstOrDefault();
+
+    if (customerId is null)
+        return Results.Forbid();
+
+    var submittedBy = user.FindFirstValue("preferred_username")
+                   ?? user.FindFirstValue(ClaimTypes.Upn)
+                   ?? user.FindFirstValue(ClaimTypes.Email)
+                   ?? "unknown";
+
+    var entryId = await repo.UpsertKpiEntryAsync(customerId, submittedBy, dto, ct);
+    return Results.Ok(new { id = entryId });
+})
+.RequireAuthorization()
+.WithName("UpsertKpi");
 
 // ── GET /api/dashboard ───────────────────────────────────────────────────────
 app.MapGet("/api/dashboard", async (ClaimsPrincipal user, IamContext iam,

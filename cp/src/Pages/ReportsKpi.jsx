@@ -1,4 +1,5 @@
 ﻿import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { PageLoader } from "@/components/ui/spinner";
 import { useAuthFetch } from "@/lib/useAuthFetch";
 import { apiErrorMessage } from "@/lib/utils";
@@ -9,6 +10,7 @@ import KpiTable from "../components/kpi/KpiTable";
 
 export default function ReportsKpi() {
   const authFetch = useAuthFetch();
+  const navigate = useNavigate();
   const [mode, setMode] = useState("SEA_AIR");
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -94,7 +96,15 @@ export default function ReportsKpi() {
           <h1 className="text-xl font-bold text-slate-900">Reports &amp; KPIs</h1>
           <p className="mt-0.5 text-xs text-slate-400">KPI Customs brokerage — monthly performance</p>
         </div>
-        <KpiModeTabs mode={mode} setMode={setMode} />
+        <div className="flex items-center gap-2">
+          <KpiModeTabs mode={mode} setMode={setMode} />
+          <button
+            onClick={() => navigate("/reports-kpi/entry")}
+            className="rounded-lg px-3 py-1.5 text-sm font-semibold bg-wice-orange text-white shadow-sm hover:bg-wice-orange-dark transition-colors"
+          >
+            + New Entry
+          </button>
+        </div>
       </div>
 
       <KpiCharts trendData={trendData} categoryYtdData={categoryYtdData} />
