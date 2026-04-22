@@ -44,6 +44,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
             .Where(a => a.CreateDateTime >= CutoffDate
                      && new[] { "AI", "PAI", "JAI", "KAI" }.Contains(a.JobType)
                      && a.StatusCode != "DEL"
+                     && a.ShipmentType != "M"
                      && codes.Contains(a.CustomerCode))
             .OrderByDescending(a => a.CreateDateTime)
             .ToListAsync(ct))
@@ -52,7 +53,8 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
 
         var seaExport = (await db.VSeaExportBillofLaddings
             .Where(b => b.CreateDateTime >= CutoffDate
-                     && new[] { "SE", "PSE", "JSE", "KSE", "GP", "LC" }.Contains(b.JobType)
+                     && new[] { "SE", "PSE", "JSE", "KSE", "GP", "LC", "FC" }.Contains(b.JobType)
+                     && b.ShipmentType != "M"
                      && b.StatusCode != "DEL"
                      && codes.Contains(b.CustomerCode))
             .OrderByDescending(b => b.CreateDateTime)
@@ -63,6 +65,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         var seaImport = (await db.VSeaImportBillofLaddings
             .Where(b => b.CreateDateTime >= CutoffDate
                      && new[] { "SI", "PSI", "JSI", "KSI", "GI", "IL", "IF" }.Contains(b.JobType)
+                     && b.ShipmentType != "M"
                      && b.StatusCode != "DEL"
                      && codes.Contains(b.CustomerCode))
             .OrderByDescending(b => b.CreateDateTime)
@@ -125,6 +128,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Origin         = a.AirportDeptName ?? a.AirportDeptCode ?? string.Empty,
         Destination    = a.AirportDestName ?? a.AirportDestCode ?? string.Empty,
         Eta             = (a.EtaDate4 ?? a.EtaDate3 ?? a.EtaDate2 ?? a.EtaDate1)?.ToString("yyyy-MM-dd"),
+        Etd             = a.FirstFlightDate?.ToString("yyyy-MM-dd"),
         CreatedDateTime = a.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildAirRefs(a.AwbNo, a.MawbNo, a.BookingNo),
         CustomsStatus   = MapCustomsStatus(a.StatusCode, a.CustomsClearDate),
@@ -145,6 +149,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Origin         = a.OriginName ?? a.OriginCode ?? string.Empty,
         Destination    = a.DestName ?? a.DestCode ?? string.Empty,
         Eta             = (a.EtaDate3 ?? a.EtaDate2 ?? a.EtaDate1)?.ToString("yyyy-MM-dd"),
+        Etd             = a.EtdDate1?.ToString("yyyy-MM-dd"),
         CreatedDateTime = a.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildAirRefs(a.AwbNo, a.MawbNo, a.ExportBookingNo),
         CustomsStatus   = MapCustomsStatus(a.StatusCode, a.CustomsClearDate),
@@ -165,6 +170,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Origin         = b.OriginName ?? b.OriginCode ?? string.Empty,
         Destination    = b.DestName ?? b.DestCode ?? string.Empty,
         Eta             = b.EtaDate?.ToString("yyyy-MM-dd"),
+        Etd             = b.EtdDate?.ToString("yyyy-MM-dd"),
         CreatedDateTime = b.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildSeaRefs(b.BlNo, null, b.BookingNo),
         CustomsStatus   = MapCustomsStatus(b.StatusCode, b.CustomsClearDate),
@@ -172,6 +178,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         ShipperName     = b.ShipperName,
         ConsigneeName   = b.ConsigneeName,
         Commodity       = b.CommodityDescription,
+        TotalContainers = (b.NoOf20ftContainer ?? 0) + (b.NoOf40ftContainer ?? 0) + (b.NoOf45ftContainer ?? 0),
     };
 
     private static ShipmentDto MapSeaImport(Models.VSeaImportBillofLadding b) => new()
@@ -185,6 +192,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Origin         = b.OriginName ?? b.OriginCode ?? string.Empty,
         Destination    = b.DestName ?? b.DestCode ?? string.Empty,
         Eta             = b.EtaDate?.ToString("yyyy-MM-dd"),
+        Etd             = b.EtdDate?.ToString("yyyy-MM-dd"),
         CreatedDateTime = b.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildSeaRefs(b.BlNo, b.HblNo, b.BookingNo),
         CustomsStatus   = MapCustomsStatus(b.StatusCode, b.CustomsClearDate),
@@ -192,6 +200,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         ShipperName     = b.ShipperName,
         ConsigneeName   = b.ConsigneeName,
         Commodity       = b.CommodityDescription,
+        TotalContainers = (b.NoOf20ftContainer ?? 0) + (b.NoOf40ftContainer ?? 0) + (b.NoOf45ftContainer ?? 0),
     };
 
     private static ShipmentDto MapCrossBorder(Models.VJob j) => new()
@@ -205,6 +214,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Origin         = j.OriginName ?? j.OriginCode ?? string.Empty,
         Destination    = j.DestName ?? j.DestCode ?? string.Empty,
         Eta             = j.Eta?.ToString("yyyy-MM-dd"),
+        Etd             = j.Etd?.ToString("yyyy-MM-dd"),
         CreatedDateTime = j.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildCrossBorderRefs(j.AwbBlNo, j.HawbHblNo, j.CustomerRefNo),
         CustomsStatus  = "N/A",
@@ -225,6 +235,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Origin         = j.OriginName ?? j.OriginCode ?? string.Empty,
         Destination    = j.DestName ?? j.DestCode ?? string.Empty,
         Eta             = j.Eta?.ToString("yyyy-MM-dd"),
+        Etd             = j.Etd?.ToString("yyyy-MM-dd"),
         CreatedDateTime = j.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildCrossBorderRefs(j.AwbBlNo, j.HawbHblNo, j.CustomerRefNo),
         CustomsStatus  = "N/A",
@@ -245,6 +256,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         Origin         = j.OriginName ?? j.OriginCode ?? string.Empty,
         Destination    = j.DestName ?? j.DestCode ?? string.Empty,
         Eta             = j.Eta?.ToString("yyyy-MM-dd"),
+        Etd             = j.Etd?.ToString("yyyy-MM-dd"),
         CreatedDateTime = j.CreateDateTime.ToString("yyyy-MM-dd"),
         Refs            = BuildCrossBorderRefs(j.AwbBlNo, j.HawbHblNo, j.CustomerRefNo),
         CustomsStatus  = "Pending Docs",
@@ -292,7 +304,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
     {
         return statusCode?.ToUpperInvariant() switch
         {
-            "DLV" or "DLVD" or "COMP" => "Delivered",
+            "DLV" or "DLVD" or "COMP" or "CLS" or "INV" => "Delivered",
             "CUS" or "CUST"           => "In Customs",
             "HLD" or "HOLD"           => "Delayed",
             _                         => customsClearDate.HasValue ? "In Customs" : "In Transit",

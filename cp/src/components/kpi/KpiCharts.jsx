@@ -20,7 +20,7 @@ function ColoredDot({ cx, cy, value }) {
   return <circle cx={cx} cy={cy} r={5} fill={color} stroke="#fff" strokeWidth={1.5} />;
 }
 
-export default function KpiCharts({ trendData, categoryYtdData }) {
+export default function KpiCharts({ trendData, categoryYtdData, periodLabel }) {
   return (
     <div className="mt-5 grid gap-4 lg:grid-cols-2">
       {/* Monthly average KPI % trend */}
@@ -61,7 +61,7 @@ export default function KpiCharts({ trendData, categoryYtdData }) {
       {/* Category YTD performance */}
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800">
-          Category YTD performance
+          Category {periodLabel ?? "YTD"} performance
         </div>
         <div className="p-4">
           <div className="h-64 w-full">

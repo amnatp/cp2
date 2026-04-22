@@ -3,8 +3,9 @@ export const CUSTOMER_ID = "MEAJOH,MEAJOH03";
 export const MONTH_ABBR = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
 
 export const MODE_TABS = [
-  { key: "SEA_AIR",      label: "Sea & Air" },
-  { key: "CROSS_BORDER", label: "Cross-border" },
+  { key: "SEA_AIR",       label: "Sea & Air" },
+  { key: "CROSS_BORDER",  label: "Cross-border" },
+  { key: "OCEAN_FREIGHT", label: "Ocean Freight" },
 ];
 
 export const TEMPLATE_ITEMS = {
@@ -81,5 +82,23 @@ export const TEMPLATE_ITEMS = {
     { type: "sub",      criterionId: 64, label: "- Import (Reject by SG)" },
     { type: "sub",      criterionId: 65, label: "- Import (Reject by KERRY)" },
     { type: "sub",      criterionId: 66, label: "- Export (Reject by GAC TH)" },
+  ],
+  OCEAN_FREIGHT: [
+    { type: "section",  label: "Ocean Freight" },
+    { type: "category", criterionId: 67, label: "Booking confirmation Lead-time",                           kpiDays: "within 48 hrs after Reckitt place booking requirement *container", targetKpi: "98%" },
+    { type: "sub",      criterionId: 68, label: "- Booking confirmation Lead-time (actual)" },
+    { type: "category", criterionId: 69, label: "Daily Communication",                                      kpiDays: "Booking Acknowledge within 24 hrs",                               targetKpi: "100%" },
+    { type: "category", criterionId: 70, label: "On-time positioning of vessel departure",                  kpiDays: "Hit/Missed *container",                                           targetKpi: "98%" },
+    { type: "sub",      criterionId: 71, label: "- On-time positioning of vessel departure (actual)" },
+    { type: "category", criterionId: 72, label: "On-time positioning of Transit Time",                      kpiDays: "Hit/Missed *container",                                           targetKpi: "98%" },
+    { type: "sub",      criterionId: 73, label: "- On-time positioning of Transit Time (actual)" },
+    { type: "category", criterionId: 74, label: "Good equipment available",                                 kpiDays: "Hit/Missed *container",                                           targetKpi: "100%" },
+    { type: "sub",      criterionId: 75, label: "- Good equipment available (actual)" },
+    { type: "category", criterionId: 76, label: "Handling of documents accuracy",                           kpiDays: "Hit/Missed *set",                                                 targetKpi: "100%" },
+    { type: "sub",      criterionId: 77, label: "- Handling of documents accuracy (actual)" },
+    { type: "category", criterionId: 78, label: "Reactivity for urgencies",                                 kpiDays: "Hit/Missed",                                                     targetKpi: "100%" },
+    { type: "category", criterionId: 79, label: "Information about problems",                               kpiDays: "Hit/Missed",                                                     targetKpi: "100%" },
+    { type: "category", criterionId: 80, label: "On-time positioning of Freight invoice billing",           kpiDays: "within 7 days after vessel departure *set",                       targetKpi: "100%" },
+    { type: "sub",      criterionId: 81, label: "- On-time positioning of Freight invoice billing (actual)" },
   ],
 };

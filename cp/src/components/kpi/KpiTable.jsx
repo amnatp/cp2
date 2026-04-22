@@ -72,6 +72,7 @@ export default function KpiTable({
   loading,
   error,
   totalColCount,
+  ytdLabel,
 }) {
   return (
     <div className={cx("mt-5 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm", loading && "opacity-50 pointer-events-none")}>
@@ -117,7 +118,7 @@ export default function KpiTable({
               </th>
             ))}
             <th colSpan={3} className="bg-amber-700/80 px-2 py-2 text-center font-bold tracking-wide">
-              YTD {year}
+              {ytdLabel ?? `YTD ${year}`}
             </th>
           </tr>
           <tr className="bg-slate-600 text-white text-[10px] uppercase tracking-wide">

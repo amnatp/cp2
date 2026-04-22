@@ -32,6 +32,9 @@ public class ShipmentDto
     /// <summary>ISO date string of the record creation date (yyyy-MM-dd).</summary>
     public string? CreatedDateTime { get; set; }
 
+    /// <summary>ISO date string of ETD — Estimated Time of Departure (yyyy-MM-dd, nullable).</summary>
+    public string? Etd { get; set; }
+
     /// <summary>Human-readable references shown as pills (AWB, BL, PO, container…).</summary>
     public List<string> Refs { get; set; } = [];
 
@@ -52,4 +55,7 @@ public class ShipmentDto
 
     /// <summary>Raw job type code from the source system (e.g. "AE", "PAE", "AI", "PAI", "SE", "SI", "IC", …).</summary>
     public string JobType { get; set; } = string.Empty;
+
+    /// <summary>Total number of containers (sea shipments only; null for other services).</summary>
+    public int? TotalContainers { get; set; }
 }

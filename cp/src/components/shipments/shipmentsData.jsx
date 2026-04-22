@@ -26,7 +26,7 @@ export function matchesQuery(s, q) {
 }
 
 const AIR_JOB_TYPES = new Set(["AE", "PAE", "JAE", "KAE", "AI", "PAI", "JAI", "KAI"]);
-const SEA_JOB_TYPES = new Set(["SE", "PSE", "JSE", "KSE", "GP", "LC", "SI", "PSI", "JSI", "KSI", "GI", "IL", "IF"]);
+const SEA_JOB_TYPES = new Set(["SE", "PSE", "JSE", "KSE", "GP", "LC", "FC", "SI", "PSI", "JSI", "KSI", "GI", "IL", "IF"]);
 
 export function byTabFilter(s, tabKey) {
   if (tabKey === "ALL") return true;

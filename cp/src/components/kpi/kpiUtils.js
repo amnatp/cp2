@@ -38,19 +38,18 @@ export function getPctColor(n, target) {
   return n >= t ? "#16a34a" : "#dc2626"; // green = pass, red = fail
 }
 
-export function buildRows(mode, entries) {
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
+export function buildRows(mode, entries, viewConfig) {
+  const { year, monthNums } = viewConfig;
 
-  const monthCols = Array.from({ length: currentMonth }, (_, i) => ({
-    key: `${currentYear}-${i + 1}`,
-    monthNum: i + 1,
-    label: toMonthLabel(i + 1),
+  const monthCols = monthNums.map((m) => ({
+    key: `${year}-${m}`,
+    monthNum: m,
+    label: toMonthLabel(m),
   }));
 
   const entryByMonth = {};
   (entries ?? []).forEach((e) => {
+    if (e.year !== year) return;
     const mNum = MONTH_ABBR.indexOf(e.month?.toUpperCase()) + 1;
     if (mNum > 0) entryByMonth[mNum] = e;
   });
@@ -89,5 +88,5 @@ export function buildRows(mode, entries) {
     }
   });
 
-  return { rows, monthCols, year: currentYear };
+  return { rows, monthCols, year };
 }

@@ -80,7 +80,6 @@ export default function Shipments() {
 
       <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
         <div>
-          {loading && <InlineLoader message="Loading shipments…" />}
           {error && <span className="text-red-600">{error}</span>}
           {!loading && !error && (
             <>Showing <span className="font-semibold text-wice-navy">{filtered.length}</span> shipments</>
@@ -91,8 +90,16 @@ export default function Shipments() {
         </Button>
       </div>
 
-      <ShipmentsTable rows={filtered} />
-      <ShipmentsCards rows={filtered} />
+      {loading ? (
+        <div className="flex items-center justify-center py-24">
+          <InlineLoader message="Loading shipments…" />
+        </div>
+      ) : (
+        <>
+          <ShipmentsTable rows={filtered} />
+          <ShipmentsCards rows={filtered} />
+        </>
+      )}
     </div>
   );
 }

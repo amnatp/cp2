@@ -15,6 +15,15 @@ import { CATEGORY_COLORS } from "./spendingData";
 import { money } from "./spendingData";
 import Panel from "../ui/Panel";
 
+/** Compact axis label: 2,600,000 → 2.6M, 650,000 → 650K */
+function compact(v) {
+  if (v == null || Number.isNaN(Number(v))) return "";
+  const n = Number(v);
+  if (Math.abs(n) >= 1_000_000) return `${+(n / 1_000_000).toFixed(1)}M`;
+  if (Math.abs(n) >= 1_000)     return `${+(n / 1_000).toFixed(0)}K`;
+  return String(n);
+}
+
 export default function SpendingCharts({
   monthlyTotalsTrend,
   byCategoryForMonth,
@@ -32,9 +41,9 @@ export default function SpendingCharts({
               <ResponsiveContainer width="99%" height={288}>
                 <LineChart data={monthlyTotalsTrend}>
                   <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="month" />
-                  <YAxis />
-                  <Tooltip />
+                  <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                  <YAxis tickFormatter={compact} tick={{ fontSize: 11 }} width={52} />
+                  <Tooltip formatter={(v) => money(v)} />
                   <Legend />
                   <Line type="monotone" dataKey="total" name="Spending" stroke="#1e293b" />
                   <Line type="monotone" dataKey="outlay" name="Outlay" stroke="#f59e0b" />
@@ -51,9 +60,9 @@ export default function SpendingCharts({
               <ResponsiveContainer width="99%" height={288}>
                 <BarChart data={byCategoryForMonth} layout="vertical" margin={{ left: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis type="number" />
-                  <YAxis type="category" dataKey="category" width={190} />
-                  <Tooltip />
+                  <XAxis type="number" tickFormatter={compact} tick={{ fontSize: 11 }} />
+                  <YAxis type="category" dataKey="category" width={190} tick={{ fontSize: 12 }} />
+                  <Tooltip formatter={(v) => money(v)} />
                   <Legend />
                   <Bar dataKey="amount" name="Spending" fill="#1e293b" />
                   <Bar dataKey="outlay" name="Outlay" fill="#f59e0b" />
@@ -71,8 +80,8 @@ export default function SpendingCharts({
             <ResponsiveContainer width="99%" height={288}>
               <BarChart data={monthlyCategoryData} margin={{ left: 10 }}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="month" />
-                <YAxis />
+                <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                <YAxis tickFormatter={compact} tick={{ fontSize: 11 }} width={52} />
                 <Tooltip formatter={(v) => money(v)} />
                 <Legend />
                 {categories.map((cat, i) => (

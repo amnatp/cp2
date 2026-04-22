@@ -1,13 +1,23 @@
 import React from "react";
 import Card from "../ui/Card";
 
-export default function DashboardKpiCards({ kpis }) {
+export default function DashboardKpiCards({ kpis, periodLabel }) {
   return (
-    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Card title="On-time delivery (OTIF)" value={`${kpis.otif}%`}     sub="Last 30 days"  tone="good" />
-      <Card title="Delayed shipments"       value={kpis.delayed}         sub="Need attention" tone="bad"  />
-      <Card title="Customs clearance avg."  value={`${kpis.clearanceDays} days`} sub="Sea & Air" tone="warn" />
-      <Card title="In transit now"          value={kpis.inTransit}       sub="All services" />
-    </div>
+    <>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Card title="Total shipments"  value={kpis.total       ?? 0} sub={periodLabel} />
+        <Card title="Sea"              value={kpis.sea         ?? 0} sub={periodLabel} />
+        <Card title="Cross-border"     value={kpis.crossBorder ?? 0} sub={periodLabel} />
+        <Card title="Customs"          value={kpis.customs     ?? 0} sub={periodLabel} />
+        <Card title="Inland"           value={kpis.inland      ?? 0} sub={periodLabel} />
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Card title="Air"                     value={kpis.air         ?? 0} sub={periodLabel} />
+        <Card title="Booked"                  value={kpis.booked      ?? 0} sub="ETD ≥ 3 days" tone="good" />
+        <Card title="Arriving"                value={kpis.arriving    ?? 0} sub="ETA ≤ 3 days" tone="warn" />
+        <Card title="Customs clearance avg."  value={`${kpis.clearanceDays} days`} sub="Sea & Air" tone="warn" />
+        <Card title="In transit now"          value={kpis.inTransit}        sub="All services" />
+      </div>
+    </>
   );
 }

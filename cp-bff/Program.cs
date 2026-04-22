@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using cp_bff.Services;
 using cp_data.Data;
 using cp_data.Models;
 using cp_data.Repositories;
@@ -71,6 +72,21 @@ builder.Services.AddDbContext<OneDatabaseContext>(opt =>
 
 builder.Services.AddDbContext<IamContext>(opt =>
     opt.UseSqlServer(builder.Configuration.GetConnectionString("IamDatabase")));
+
+// ── 17track HTTP client ───────────────────────────────────────────────────────
+var trackInfo = builder.Configuration.GetSection("TrackInfo");
+builder.Services
+    .AddHttpClient(
+        "TrackInfoClient",
+        client =>
+        {
+            var baseUrl = trackInfo["BaseUrl"]
+                ?? throw new InvalidOperationException("TrackInfo:BaseUrl is not configured.");
+            client.BaseAddress = new Uri(baseUrl);
+            client.DefaultRequestHeaders.Add("17token", trackInfo["ApiToken"] ?? string.Empty);
+        });
+
+builder.Services.AddTransient<IAwbTrackingService, AwbTrackingService>();
 
 // ── Repositories ─────────────────────────────────────────────────────────────
 builder.Services.AddScoped<IShipmentRepository, ShipmentRepository>();
@@ -184,7 +200,7 @@ app.MapPost("/api/kpi", async (KpiEntryCreateDto dto, ClaimsPrincipal user,
 .WithName("UpsertKpi");
 
 // ── GET /api/dashboard ───────────────────────────────────────────────────────
-app.MapGet("/api/dashboard", async (ClaimsPrincipal user, IamContext iam,
+app.MapGet("/api/dashboard", async (string? period, string? direction, ClaimsPrincipal user, IamContext iam,
     IShipmentRepository repo, CancellationToken ct) =>
 {
     var cu = await ResolveCustomer(user, iam, ct);
@@ -193,20 +209,77 @@ app.MapGet("/api/dashboard", async (ClaimsPrincipal user, IamContext iam,
 
     var all = (await repo.GetShipmentsAsync(cu.CustomerCode, page: 1, pageSize: 500, ct)).ToList();
 
-    var byStatus = all
+    // ── Period filter ─────────────────────────────────────────────────────────
+    var today = DateTime.UtcNow.Date;
+    DateTime? cutoff = period?.ToLowerInvariant() switch
+    {
+        "ytd"  => new DateTime(today.Year, 1, 1),
+        "mtd"  => new DateTime(today.Year, today.Month, 1),
+        "wtd"  => today.AddDays(-(int)today.DayOfWeek == 0 ? 6 : (int)today.DayOfWeek - 1),
+        _      => null,
+    };
+
+    var filtered = cutoff.HasValue
+        ? all.Where(s => DateOnly.TryParse(s.Etd, out var d) && d >= DateOnly.FromDateTime(cutoff.Value)).ToList()
+        : all;
+
+    if (!string.IsNullOrWhiteSpace(direction) && direction.ToLowerInvariant() != "all")
+    {
+        var dir = direction.Equals("import", StringComparison.OrdinalIgnoreCase) ? "Import" : "Export";
+        filtered = filtered.Where(s => s.ImportOrExport == dir).ToList();
+    }
+
+    var byStatus = filtered
         .GroupBy(s => s.Status)
         .ToDictionary(g => g.Key, g => g.Count());
 
-    var inTransit = byStatus.GetValueOrDefault("In Transit", 0);
-    var delayed   = byStatus.GetValueOrDefault("Delayed", 0);
+    var byService = filtered
+        .GroupBy(s => s.Service)
+        .ToDictionary(g => g.Key, g => g.Count());
 
-    var exceptions = all
+    static IReadOnlyList<object> TopRoutes(List<ShipmentDto> src, string service, int top = 8) =>
+        src.Where(s => s.Service == service)
+           .GroupBy(s => $"{(string.IsNullOrWhiteSpace(s.Origin) ? "?" : s.Origin)} → {(string.IsNullOrWhiteSpace(s.Destination) ? "?" : s.Destination)}")
+           .Select(g => new { name = g.Key, value = g.Count() })
+           .OrderByDescending(x => x.value)
+           .Take(top)
+           .ToList<object>();
+
+    static IReadOnlyList<object> TopRoutesByContainers(List<ShipmentDto> src, string service, int top = 8) =>
+        src.Where(s => s.Service == service && new[] { "SE", "PSE", "JSE", "KSE", "FC", "SI", "PSI", "JSI", "KSI" }.Contains(s.JobType))
+           .GroupBy(s => $"{(string.IsNullOrWhiteSpace(s.Origin) ? "?" : s.Origin)} → {(string.IsNullOrWhiteSpace(s.Destination) ? "?" : s.Destination)}")
+           .Select(g => new { name = g.Key, value = g.Sum(s => s.TotalContainers ?? 0) })
+           .Where(x => x.value > 0)
+           .OrderByDescending(x => x.value)
+           .Take(top)
+           .ToList<object>();
+
+    var airRoutes         = TopRoutes(filtered, "AIR");
+    var seaRoutes         = TopRoutesByContainers(filtered, "SEA");
+    var crossBorderRoutes = TopRoutes(filtered, "CROSS_BORDER");
+
+    var today2 = DateOnly.FromDateTime(DateTime.Today);
+    var transitEtdCutoff = today2.AddDays(3);
+    var transitEtaCutoff = today2.AddDays(-1);
+    var inTransit = all.Count(s =>
+        s.Etd != null && s.Eta != null &&
+        DateOnly.TryParse(s.Etd, out var tEtd) &&
+        DateOnly.TryParse(s.Eta, out var tEta) &&
+        tEtd < transitEtdCutoff &&
+        tEta > transitEtaCutoff);
+    var arrivingCutoff = today2.AddDays(3);
+    var arriving = all.Count(s =>
+        s.Eta != null &&
+        DateOnly.TryParse(s.Eta, out var aEta) &&
+        aEta >= today2 && aEta <= arrivingCutoff);
+
+    var exceptions = filtered
         .Where(s => s.Status == "Delayed")
         .Take(5)
         .Select(s => new { id = s.Id, title = "Shipment delayed", severity = "High" })
         .ToList<object>();
 
-    var recent = all
+    var recent = filtered
         .OrderByDescending(s => s.CreatedDateTime)
         .Take(5)
         .Select(s => new
@@ -223,12 +296,31 @@ app.MapGet("/api/dashboard", async (ClaimsPrincipal user, IamContext iam,
         .OrderByDescending(d => d.value)
         .ToList<object>();
 
+    var total = filtered.Count;
+
+    var bookedThreshold = DateOnly.FromDateTime(DateTime.Today).AddDays(3);
+    var booked = all.Count(s =>
+        s.Etd != null &&
+        DateOnly.TryParse(s.Etd, out var etd) &&
+        etd >= bookedThreshold);
+
     return Results.Ok(new
     {
-        kpis = new { otif = (int?)null, delayed, clearanceDays = (double?)null, inTransit },
+        kpis = new
+        {
+            booked, arriving, clearanceDays = (double?)null, inTransit, total,
+            air         = byService.GetValueOrDefault("AIR",          0),
+            sea         = byService.GetValueOrDefault("SEA",          0),
+            customs     = byService.GetValueOrDefault("CUSTOMS",      0),
+            inland      = byService.GetValueOrDefault("INLAND",       0),
+            crossBorder = byService.GetValueOrDefault("CROSS_BORDER", 0),
+        },
         donutData,
         exceptions,
         recent,
+        airRoutes,
+        seaRoutes,
+        crossBorderRoutes,
     });
 })
 .RequireAuthorization()
@@ -248,5 +340,28 @@ app.MapGet("/api/value-spending", async (int? year, int? page, int? pageSize,
 })
 .RequireAuthorization()
 .WithName("GetValueSpending");
+
+// ── POST /api/shipments/track ─────────────────────────────────────────────────
+app.MapPost("/api/shipments/track", async (
+    List<string>? awbs,
+    ClaimsPrincipal user,
+    IamContext iam,
+    IAwbTrackingService trackingService,
+    CancellationToken ct) =>
+{
+    var cu = await ResolveCustomer(user, iam, ct);
+    if (cu is null) return Results.Forbid();
+
+    if (awbs is null || awbs.Count == 0)
+        return Results.BadRequest("AWB list cannot be empty.");
+
+    if (awbs.Count > 50)
+        return Results.BadRequest("Maximum 50 AWBs per request.");
+
+    var (results, rejected) = await trackingService.GetTrackingInfoAsync(awbs, ct);
+    return Results.Ok(new { results, rejected });
+})
+.RequireAuthorization()
+.WithName("TrackAirShipments");
 
 app.Run();
