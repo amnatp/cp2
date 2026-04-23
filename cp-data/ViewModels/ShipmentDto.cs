@@ -84,4 +84,10 @@ public class ShipmentDto
 
     /// <summary>Total number of containers (sea shipments only; null for other services).</summary>
     public int? TotalContainers { get; set; }
+
+    /// <summary>Carrier SCAC / sealine code (sea shipments only, e.g. "MAEU", "ONEY").</summary>
+    public string? Sealine { get; set; }
+
+    /// <summary>Original BL number (OBL) for ocean tracking (sea shipments only).</summary>
+    public string? OblNo { get; set; }
 }

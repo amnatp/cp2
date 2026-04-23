@@ -67,7 +67,11 @@ public partial class SalesPerformanceItemCharge
 
     public string? ItemDescription { get; set; }
 
-    public string? SubAccDescription { get; set; }
+    public string Mode { get; set; } = null!;
+
+    public string SubAccDescription { get; set; } = null!;
+
+    public string SubAccDescription2 { get; set; } = null!;
 
     public DateTime? PostDate { get; set; }
 

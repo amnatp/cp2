@@ -16,7 +16,7 @@ public partial class OneDatabaseContext : DbContext
     {
     }
 
-    public virtual DbSet<ChargeItemTh> ChargeItemThs { get; set; }
+    public virtual DbSet<CarrierCodeMapping> CarrierCodeMappings { get; set; }
 
     public virtual DbSet<Customer> Customers { get; set; }
 
@@ -44,52 +44,17 @@ public partial class OneDatabaseContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<ChargeItemTh>(entity =>
+        modelBuilder.Entity<CarrierCodeMapping>(entity =>
         {
-            entity.HasKey(e => e.ItemCode).HasName("PK_chargecode");
+            entity.HasKey(e => new { e.CarrierCode, e.SysFreightCode });
 
-            entity.ToTable("ChargeItem_th");
+            entity.ToTable("CarrierCodeMapping");
 
-            entity.Property(e => e.ItemCode).HasMaxLength(30);
-            entity.Property(e => e.AttachmentFlag).HasMaxLength(1);
-            entity.Property(e => e.ChargeType).HasMaxLength(5);
-            entity.Property(e => e.ChargeUnit).HasMaxLength(1);
-            entity.Property(e => e.ConsolItemCode).HasMaxLength(30);
-            entity.Property(e => e.CostAccCode).HasMaxLength(15);
-            entity.Property(e => e.CostAmt).HasColumnType("decimal(13, 2)");
-            entity.Property(e => e.CostAnalysisCode).HasMaxLength(10);
-            entity.Property(e => e.CostCenterCode).HasMaxLength(10);
-            entity.Property(e => e.CostPercent).HasColumnType("decimal(13, 2)");
-            entity.Property(e => e.CostVatCode).HasMaxLength(3);
-            entity.Property(e => e.CreateBy).HasMaxLength(50);
-            entity.Property(e => e.CreateDateTime).HasColumnType("datetime");
-            entity.Property(e => e.CurrCode).HasMaxLength(3);
-            entity.Property(e => e.DepartmentCode).HasMaxLength(10);
-            entity.Property(e => e.ItemDescription).HasMaxLength(50);
-            entity.Property(e => e.ItemShortCode).HasMaxLength(10);
-            entity.Property(e => e.JobType).HasMaxLength(10);
-            entity.Property(e => e.LocalName).HasMaxLength(255);
-            entity.Property(e => e.LockVatFlag).HasMaxLength(1);
-            entity.Property(e => e.ProvisionAccCode).HasMaxLength(15);
-            entity.Property(e => e.RecoverableFlag).HasMaxLength(1);
-            entity.Property(e => e.Remark).HasMaxLength(255);
-            entity.Property(e => e.SalesAccCode).HasMaxLength(15);
-            entity.Property(e => e.SalesAnalysisCode).HasMaxLength(10);
-            entity.Property(e => e.SalesCostFlag).HasMaxLength(1);
-            entity.Property(e => e.SalesProvisionAccCode).HasMaxLength(15);
-            entity.Property(e => e.SiteCode).HasMaxLength(20);
-            entity.Property(e => e.SplitByMethod).HasMaxLength(1);
-            entity.Property(e => e.StatusCode).HasMaxLength(3);
-            entity.Property(e => e.UomCode).HasMaxLength(3);
-            entity.Property(e => e.UpdateBy).HasMaxLength(50);
-            entity.Property(e => e.UpdateDateTime).HasColumnType("datetime");
-            entity.Property(e => e.VatCode).HasMaxLength(3);
-            entity.Property(e => e.WholdTaxCode)
-                .HasMaxLength(3)
-                .HasColumnName("WHoldTaxCode");
-            entity.Property(e => e.WholdTaxDescription)
-                .HasMaxLength(20)
-                .HasColumnName("WHoldTaxDescription");
+            entity.Property(e => e.CarrierCode)
+                .HasMaxLength(10)
+                .IsFixedLength();
+            entity.Property(e => e.SysFreightCode).HasMaxLength(50);
+            entity.Property(e => e.CarrierName).HasMaxLength(200);
         });
 
         modelBuilder.Entity<Customer>(entity =>
@@ -478,6 +443,9 @@ public partial class OneDatabaseContext : DbContext
             entity.Property(e => e.MawbOblNo)
                 .HasMaxLength(30)
                 .HasColumnName("MAwbOblNo");
+            entity.Property(e => e.Mode)
+                .HasMaxLength(21)
+                .IsUnicode(false);
             entity.Property(e => e.ModuleCode).HasMaxLength(2);
             entity.Property(e => e.ModuleDescription)
                 .HasMaxLength(13)
@@ -527,6 +495,10 @@ public partial class OneDatabaseContext : DbContext
                 .HasMaxLength(18)
                 .IsUnicode(false)
                 .HasColumnName("Sub_AccDescription");
+            entity.Property(e => e.SubAccDescription2)
+                .HasMaxLength(18)
+                .IsUnicode(false)
+                .HasColumnName("Sub_AccDescription (2)");
             entity.Property(e => e.Team)
                 .HasMaxLength(20)
                 .IsUnicode(false);

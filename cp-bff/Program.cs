@@ -88,6 +88,23 @@ builder.Services
 
 builder.Services.AddTransient<IAwbTrackingService, AwbTrackingService>();
 
+// ── Sinay container-tracking HTTP client ──────────────────────────────────────
+var sinaySection = builder.Configuration.GetSection("Sinay");
+builder.Services.AddHttpClient("SinayApi", client =>
+{
+    var baseUrl = sinaySection["BaseUrl"] ?? "https://api.sinay.ai/container-tracking/api/v2/";
+    client.BaseAddress = new Uri(baseUrl);
+    client.DefaultRequestHeaders.Add("accept", "application/json");
+    var apiKey = sinaySection["ApiKey"];
+    if (!string.IsNullOrWhiteSpace(apiKey))
+    {
+        client.DefaultRequestHeaders.Add("API_KEY", apiKey);
+        client.DefaultRequestHeaders.Add("x-api-key", apiKey);
+    }
+});
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ISinayService, SinayService>();
+
 // ── Repositories ─────────────────────────────────────────────────────────────
 builder.Services.AddScoped<IShipmentRepository, ShipmentRepository>();
 builder.Services.AddScoped<IKpiRepository, KpiRepository>();
@@ -363,5 +380,81 @@ app.MapPost("/api/shipments/track", async (
 })
 .RequireAuthorization()
 .WithName("TrackAirShipments");
+
+// ── GET /api/shipments/sea-track ──────────────────────────────────────────────
+// Returns realtime container/booking status from Sinay for a SEA shipment.
+// Query params: shipmentNumber, sealine, shipmentType (BK | BL | CN)
+app.MapGet("/api/shipments/sea-track", async (
+    string? shipmentNumber,
+    string? sealine,
+    string? shipmentType,
+    ClaimsPrincipal user,
+    IamContext iam,
+    ISinayService sinay,
+    CancellationToken ct) =>
+{
+    var cu = await ResolveCustomer(user, iam, ct);
+    if (cu is null) return Results.Forbid();
+
+    if (string.IsNullOrWhiteSpace(shipmentNumber))
+        return Results.BadRequest("shipmentNumber is required.");
+
+    var type = string.IsNullOrWhiteSpace(shipmentType) ? "BL" : shipmentType.Trim().ToUpperInvariant();
+    var line  = sealine?.Trim() ?? string.Empty;
+
+    try
+    {
+        var raw = await sinay.GetStatusAsync(shipmentNumber.Trim(), line, type, ct);
+
+        // Map raw Sinay response → stable frontend DTO
+        var route = raw.Route;
+        var polActual     = route?.Pol?.Actual     ?? false;
+        var podActual     = route?.Pod?.Actual     ?? false;
+        var postpodActual = route?.Postpod?.Actual ?? false;
+
+        // First voyage found across all container events
+        var firstVoyage = raw.Containers?
+            .SelectMany(c => c.Events ?? [])
+            .FirstOrDefault(e => !string.IsNullOrWhiteSpace(e.Voyage))?.Voyage;
+
+        var dto = new SeaTrackDto
+        {
+            Status        = raw.Metadata?.ShippingStatus,
+            Atd           = polActual     ? route!.Pol!.Date     : null,
+            Ata           = podActual     ? route!.Pod!.Date     : null,
+            Eta           = !podActual    ? (route?.Pod?.PredictiveEta ?? route?.Pod?.Date) : null,
+            GateOutDate   = podActual     ? route!.Pod!.Date     : null,   // pod actual = container can exit
+            DeliveredDate = postpodActual ? route!.Postpod!.Date : null,
+            Vessel = raw.Vessels?.FirstOrDefault() is { } v
+                ? new SeaTrackVesselDto { Name = v.Name, Voyage = firstVoyage }
+                : null,
+            Containers = (raw.Containers ?? []).Select(c => new SeaTrackContainerDto
+            {
+                ContainerNumber = c.Number,
+                Status          = c.Status,
+                Events          = (c.Events ?? []).Select(e => new SeaTrackEventDto
+                {
+                    EventType   = e.EventCode ?? e.EventType,
+                    Description = e.Description,
+                    Location    = e.Location?.Name,
+                    Date        = e.Date,
+                    Vessel      = e.Vessel?.Name,
+                    Voyage      = e.Voyage,
+                }).ToList(),
+            }).ToList(),
+        };
+
+        return Results.Ok(dto);
+    }
+    catch (HttpRequestException ex)
+    {
+        return Results.Problem(
+            detail: ex.Message,
+            statusCode: (int?)ex.StatusCode ?? 502,
+            title: "Sinay API error");
+    }
+})
+.RequireAuthorization()
+.WithName("TrackSeaShipment");
 
 app.Run();

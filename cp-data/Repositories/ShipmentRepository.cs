@@ -51,6 +51,10 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
             .Select(a => MapAirImport(a))
             .ToList();
 
+        // SysFreightCode → CarrierCode (SCAC) lookup used for Sinay sealine param
+        var carrierMap = await db.CarrierCodeMappings
+            .ToDictionaryAsync(m => m.SysFreightCode.Trim(), m => m.CarrierCode.Trim(), StringComparer.OrdinalIgnoreCase, ct);
+
         var seaExport = (await db.VSeaExportBillofLaddings
             .Where(b => b.CreateDateTime >= CutoffDate
                      && new[] { "SE", "PSE", "JSE", "KSE", "GP", "LC", "FC" }.Contains(b.JobType)
@@ -59,7 +63,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
                      && codes.Contains(b.CustomerCode))
             .OrderByDescending(b => b.CreateDateTime)
             .ToListAsync(ct))
-            .Select(b => MapSeaExport(b))
+            .Select(b => MapSeaExport(b, carrierMap))
             .ToList();
 
         var seaImport = (await db.VSeaImportBillofLaddings
@@ -70,7 +74,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
                      && codes.Contains(b.CustomerCode))
             .OrderByDescending(b => b.CreateDateTime)
             .ToListAsync(ct))
-            .Select(b => MapSeaImport(b))
+            .Select(b => MapSeaImport(b, carrierMap))
             .ToList();
 
         var crossBorder = (await db.VJobs
@@ -174,7 +178,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         DeliveredDate     = a.DeliveredDate?.ToString("o"),
     };
 
-    private static ShipmentDto MapSeaExport(Models.VSeaExportBillofLadding b) => new()
+    private static ShipmentDto MapSeaExport(Models.VSeaExportBillofLadding b, Dictionary<string, string> carrierMap) => new()
     {
         Id             = b.JobNo ?? b.BlNo ?? string.Empty,
         AwbBlNo        = b.BlNo,
@@ -194,9 +198,11 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         ConsigneeName   = b.ConsigneeName,
         Commodity       = b.CommodityDescription,
         TotalContainers = (b.NoOf20ftContainer ?? 0) + (b.NoOf40ftContainer ?? 0) + (b.NoOf45ftContainer ?? 0),
+        Sealine         = ResolveCarrierCode(b.ShippinglineCode, carrierMap),
+        OblNo           = b.Oblno,
     };
 
-    private static ShipmentDto MapSeaImport(Models.VSeaImportBillofLadding b) => new()
+    private static ShipmentDto MapSeaImport(Models.VSeaImportBillofLadding b, Dictionary<string, string> carrierMap) => new()
     {
         Id             = b.JobNo ?? b.BlNo ?? string.Empty,
         AwbBlNo        = b.BlNo,
@@ -216,6 +222,8 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         ConsigneeName   = b.ConsigneeName,
         Commodity       = b.CommodityDescription,
         TotalContainers = (b.NoOf20ftContainer ?? 0) + (b.NoOf40ftContainer ?? 0) + (b.NoOf45ftContainer ?? 0),
+        Sealine         = ResolveCarrierCode(b.ShippinglineCode, carrierMap),
+        OblNo           = b.OblNo,
     };
 
     private static ShipmentDto MapCrossBorder(Models.VJob j) => new()
@@ -280,6 +288,16 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
         ConsigneeName  = j.ConsigneeName,
         Commodity      = j.CommodityDescription,
     };
+
+    /// <summary>
+    /// Translates the internal SysFreightCode (e.g. "HMM") to the standard SCAC carrier code
+    /// expected by Sinay (e.g. "HDMU"). Falls back to the raw value when not found.
+    /// </summary>
+    private static string? ResolveCarrierCode(string? sysFreightCode, Dictionary<string, string> carrierMap)
+    {
+        if (string.IsNullOrWhiteSpace(sysFreightCode)) return null;
+        return carrierMap.TryGetValue(sysFreightCode.Trim(), out var code) ? code : sysFreightCode.Trim();
+    }
 
     private static List<string> BuildAirRefs(string? awb, string? mawb, string? booking)
     {

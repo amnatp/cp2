@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-table";
 import { formatDate, serviceIcon } from "./shipmentsData";
 import AirShipmentTimeline from "./AirShipmentTimeline";
+import SeaShipmentTracking from "./SeaShipmentTracking";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -94,6 +95,17 @@ function ExpandedDetail({ row }) {
             importCustomsDate={s.importCustomsDate}
             deliveredDate={s.deliveredDate}
             importOrExport={s.importOrExport}
+          />
+        </div>
+      )}
+
+      {s.service === "SEA" && (s.awbBlNo || s.refs?.find(r => r.startsWith("BK"))) && (
+        <div className="mt-4 pt-4 border-t border-border/50">
+          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70 mb-3">Realtime Ocean Tracking</div>
+          <SeaShipmentTracking
+            blNo={s.oblNo || s.awbBlNo}
+            bookingNo={s.refs?.find(r => r.startsWith("BK"))?.replace(/^BK:\s*/i, "")}
+            sealine={s.sealine}
           />
         </div>
       )}
