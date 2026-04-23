@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -11,6 +11,8 @@ import {
 import { formatDate, serviceIcon } from "./shipmentsData";
 import AirShipmentTimeline from "./AirShipmentTimeline";
 import SeaShipmentTracking from "./SeaShipmentTracking";
+import CrossBorderTracking from "./CrossBorderTracking";
+import { useAuthFetch } from "@/lib/useAuthFetch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,11 +25,13 @@ import {
 } from "@/components/ui/table";
 import { ChevronDown, ChevronRight, ChevronUp, ChevronsUpDown, ChevronLeft, Package, FileText, MapPin, Clock, Tag, Users, Building2, Boxes } from "lucide-react";
 
+const STAGE_DONE = new Set(["Delivered", "POD", "Billed"]);
+
 function StatusBadge({ status }) {
   const variant =
-    status === "Delayed"      ? "danger"
-    : status === "In Customs" ? "warning"
-    : status === "Delivered"  ? "success"
+    status === "Delayed"           ? "danger"
+    : status === "In Customs"      ? "warning"
+    : STAGE_DONE.has(status)       ? "success"
     : "info";
   return <Badge variant={variant}>{status}</Badge>;
 }
@@ -54,7 +58,7 @@ function DetailItem({ icon: Icon, label, children }) {
   );
 }
 
-function ExpandedDetail({ row }) {
+function ExpandedDetail({ row, onStageChange }) {
   const s = row.original;
   return (
     <div className="border-l-4 border-wice-red/60 bg-gradient-to-r from-orange-50/40 to-transparent px-6 py-5 text-sm">
@@ -107,6 +111,13 @@ function ExpandedDetail({ row }) {
             bookingNo={s.refs?.find(r => r.startsWith("BK"))?.replace(/^BK:\s*/i, "")}
             sealine={s.sealine}
           />
+        </div>
+      )}
+
+      {s.service === "CROSS_BORDER" && s.awbBlNo && (
+        <div className="mt-4 pt-4 border-t border-border/50">
+          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70 mb-3">Realtime Cross-border Tracking</div>
+          <CrossBorderTracking bookingCode={s.awbBlNo} onStageChange={onStageChange} />
         </div>
       )}
     </div>
@@ -171,11 +182,15 @@ const columns = [
     header: "Status",
     size: 130,
     minSize: 100,
-    cell: ({ row }) => {
+    cell: ({ row, table }) => {
       const s = row.original;
+      const liveStage = s.service === "CROSS_BORDER" && s.awbBlNo
+        ? table.options.meta?.cbStages?.[s.awbBlNo]
+        : null;
+      const displayStatus = liveStage === "POD" ? "Delivered" : (liveStage ?? s.status);
       return (
         <div>
-          <StatusBadge status={s.status} />
+          <StatusBadge status={displayStatus} />
           {s.customsStatus && s.customsStatus !== "N/A" && (
             <div className="mt-1 text-xs text-muted-foreground">Customs: {s.customsStatus}</div>
           )}
@@ -208,14 +223,43 @@ const columns = [
 ];
 
 export default function ShipmentsTable({ rows }) {
+  const authFetch = useAuthFetch();
   const [sorting, setSorting] = useState([]);
   const [columnVisibility, setColumnVisibility] = useState({});
   const [columnSizing, setColumnSizing] = useState({});
+  const [cbStages, setCbStages] = useState({}); // bookingCode → ETL stage
+
+  const handleStageChange = useCallback((bookingCode, stage) => {
+    setCbStages((prev) => prev[bookingCode] === stage ? prev : { ...prev, [bookingCode]: stage });
+  }, []);
+
+  // Prefetch ETL stage for all cross-border rows so the status badge is correct without expanding
+  useEffect(() => {
+    const crossBorderRows = (rows ?? []).filter(
+      (r) => r.service === "CROSS_BORDER" && r.awbBlNo
+    );
+    if (crossBorderRows.length === 0) return;
+    let cancelled = false;
+
+    crossBorderRows.forEach((r) => {
+      const params = new URLSearchParams({ bookingCode: r.awbBlNo });
+      authFetch(`/api/shipments/cross-track?${params}`)
+        .then((res) => res.ok ? res.json() : null)
+        .then((d) => {
+          if (!cancelled && d?.stage)
+            setCbStages((prev) => ({ ...prev, [r.awbBlNo]: d.stage }));
+        })
+        .catch(() => {});
+    });
+
+    return () => { cancelled = true; };
+  }, [rows, authFetch]);
 
   const table = useReactTable({
     data: rows,
     columns,
     state: { sorting, columnVisibility, columnSizing },
+    meta: { cbStages, handleStageChange },
     onSortingChange: setSorting,
     onColumnVisibilityChange: setColumnVisibility,
     onColumnSizingChange: setColumnSizing,
@@ -301,7 +345,7 @@ export default function ShipmentsTable({ rows }) {
               {row.getIsExpanded() && (
                 <tr>
                   <td colSpan={colCount}>
-                    <ExpandedDetail row={row} />
+                    <ExpandedDetail row={row} onStageChange={table.options.meta?.handleStageChange} />
                   </td>
                 </tr>
               )}

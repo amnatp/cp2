@@ -105,6 +105,18 @@ builder.Services.AddHttpClient("SinayApi", client =>
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ISinayService, SinayService>();
 
+// ── ETL cross-border tracking HTTP client ─────────────────────────────────────
+var etlSection = builder.Configuration.GetSection("Etl");
+builder.Services.AddHttpClient("EtlApi", client =>
+{
+    var baseUrl = etlSection["BaseUrl"] ?? "http://API.MyEuroAsia.Com/API/";
+    client.BaseAddress = new Uri(baseUrl);
+    var apiKey = etlSection["ApiKey"] ?? string.Empty;
+    if (!string.IsNullOrWhiteSpace(apiKey))
+        client.DefaultRequestHeaders.Add("X-ETL-Key", apiKey);
+});
+builder.Services.AddSingleton<IEtlTrackingService, EtlTrackingService>();
+
 // ── Repositories ─────────────────────────────────────────────────────────────
 builder.Services.AddScoped<IShipmentRepository, ShipmentRepository>();
 builder.Services.AddScoped<IKpiRepository, KpiRepository>();
@@ -456,5 +468,45 @@ app.MapGet("/api/shipments/sea-track", async (
 })
 .RequireAuthorization()
 .WithName("TrackSeaShipment");
+
+// ── GET /api/shipments/cross-track ────────────────────────────────────────────
+// Returns cross-border tracking from the ETL (EuroAsia) API.
+// Query params: bookingCode (= awbBlNo from the shipment record)
+app.MapGet("/api/shipments/cross-track", async (
+    string? bookingCode,
+    ClaimsPrincipal user,
+    IamContext iam,
+    IEtlTrackingService etl,
+    CancellationToken ct) =>
+{
+    var cu = await ResolveCustomer(user, iam, ct);
+    if (cu is null) return Results.Forbid();
+
+    if (string.IsNullOrWhiteSpace(bookingCode))
+        return Results.BadRequest("bookingCode is required.");
+
+    // Extract the last dash-delimited segment (e.g. "CBS-FTL-MY2603L6WZMX" → "MY2603L6WZMX")
+    var rawCode = bookingCode.Trim();
+    var trackingCode = rawCode.Contains('-')
+        ? rawCode[(rawCode.LastIndexOf('-') + 1)..]
+        : rawCode;
+
+    try
+    {
+        var dto = await etl.GetBookingDetailsAsync(trackingCode, ct);
+        if (dto is null)
+            return Results.NotFound("Booking not found or ETL returned an error.");
+        return Results.Ok(dto);
+    }
+    catch (HttpRequestException ex)
+    {
+        return Results.Problem(
+            detail: ex.Message,
+            statusCode: (int?)ex.StatusCode ?? 502,
+            title: "ETL API error");
+    }
+})
+.RequireAuthorization()
+.WithName("TrackCrossBorderShipment");
 
 app.Run();
