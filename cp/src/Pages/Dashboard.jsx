@@ -1,4 +1,4 @@
-ï»¿import React, { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { PageLoader } from "@/components/ui/spinner";
@@ -55,7 +55,7 @@ export default function Dashboard() {
 
   const periodLabel = PERIODS.find((p) => p.key === period)?.label ?? "";
 
-  if (loading) return <PageLoader message="Loading dashboardâ€¦" />;
+  if (loading) return <PageLoader message="Loading dashboard…" />;
 
   return (
     <div>
@@ -63,7 +63,7 @@ export default function Dashboard() {
         <div>
           <h1
             className="text-2xl font-black bg-clip-text text-transparent"
-            style={{ backgroundImage: "linear-gradient(90deg, #1A2B4A 0%, #F47920 100%)" }}
+            style={{ backgroundImage: "linear-gradient(90deg, #2A388F 0%, #ED1C24 100%)" }}
           >
             Dashboard
           </h1>
@@ -83,7 +83,7 @@ export default function Dashboard() {
                 onClick={() => setDirection(d.key)}
                 className={
                   direction === d.key
-                    ? "rounded-md px-3 py-1.5 text-xs font-bold bg-wice-orange text-white shadow-sm transition-colors"
+                    ? "rounded-md px-3 py-1.5 text-xs font-bold bg-wice-red text-white shadow-sm transition-colors"
                     : "rounded-md px-3 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
                 }
               >
@@ -99,7 +99,7 @@ export default function Dashboard() {
                 onClick={() => setPeriod(p.key)}
                 className={
                   period === p.key
-                    ? "rounded-md px-3 py-1.5 text-xs font-bold bg-wice-navy text-white shadow-sm transition-colors"
+                    ? "rounded-md px-3 py-1.5 text-xs font-bold bg-wice-blue text-white shadow-sm transition-colors"
                     : "rounded-md px-3 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
                 }
               >
@@ -131,9 +131,9 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <DashboardPortDonut title="Air â€” top routes (shipments)" data={airRoutes} />
-        <DashboardPortDonut title="Sea â€” top routes (containers)" data={seaRoutes} />
-        <DashboardPortDonut title="Cross-border â€” top routes (shipments)" data={crossBorderRoutes} />
+        <DashboardPortDonut title="Air — top routes (shipments)" data={airRoutes} />
+        <DashboardPortDonut title="Sea — top routes (containers)" data={seaRoutes} />
+        <DashboardPortDonut title="Cross-border — top routes (shipments)" data={crossBorderRoutes} />
       </div>
     </div>
   );

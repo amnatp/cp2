@@ -9,7 +9,7 @@ export default function Panel({ title, right, children }) {
         style={{ background: "linear-gradient(90deg, #f8fafc 0%, #ffffff 100%)" }}
       >
         <div className="flex items-center gap-2">
-          <div className="h-4 w-1 rounded-full bg-wice-orange" />
+          <div className="h-4 w-1 rounded-full bg-wice-red" />
           <CardTitle className="text-sm font-bold text-slate-800">{title}</CardTitle>
         </div>
         {right}

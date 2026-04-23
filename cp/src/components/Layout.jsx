@@ -1,12 +1,23 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useMsal } from "@azure/msal-react";
 import { Button } from "@/components/ui/button";
+import { useAuthFetch } from "@/lib/useAuthFetch";
 
 function TopBar() {
   const { instance, accounts } = useMsal();
+  const authFetch = useAuthFetch();
   const displayName = accounts[0]?.name ?? accounts[0]?.username ?? "Account";
   const initial = displayName.charAt(0).toUpperCase();
+
+  const [me, setMe] = useState(null);
+
+  useEffect(() => {
+    authFetch("/api/me")
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (d) setMe(d); })
+      .catch(() => {});
+  }, [authFetch]);
 
   function handleSignOut() {
     instance.logoutRedirect().catch(console.error);
@@ -14,8 +25,8 @@ function TopBar() {
 
   return (
     <div
-      className="sticky top-0 z-20 shadow-lg shadow-wice-navy/20"
-      style={{ background: "linear-gradient(135deg, #1A2B4A 0%, #243560 100%)" }}
+      className="sticky top-0 z-20 shadow-lg shadow-wice-blue/20"
+      style={{ background: "linear-gradient(135deg, #1A2067 0%, #2A388F 100%)" }}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
         <div className="flex items-center gap-3">
@@ -35,11 +46,18 @@ function TopBar() {
           <div className="hidden sm:flex items-center gap-2">
             <div
               className="h-7 w-7 rounded-full grid place-items-center text-xs font-bold text-white shadow"
-              style={{ background: "linear-gradient(135deg, #F47920, #d9651a)" }}
+              style={{ background: "linear-gradient(135deg, #ED1C24, #c5161c)" }}
             >
               {initial}
             </div>
-            <span className="text-white/90 text-sm">{displayName}</span>
+            <div className="flex flex-col leading-tight">
+              <span className="text-white/90 text-sm">{displayName}</span>
+              {me && (
+                <span className="text-white/50 text-[10px] font-medium tracking-wide uppercase">
+                  {me.customerCode}{me.companyName ? ` · ${me.companyName}` : ""}
+                </span>
+              )}
+            </div>
           </div>
           <span className="h-5 w-px bg-white/20" />
           <button
@@ -63,8 +81,8 @@ function NavItem({ to, children }) {
           size="sm"
           className={
             isActive
-              ? "bg-wice-orange text-white shadow-sm hover:bg-wice-orange-dark hover:text-white"
-              : "text-slate-600 hover:text-wice-navy hover:bg-slate-100"
+              ? "bg-wice-red text-white shadow-sm hover:bg-wice-red-dark hover:text-white"
+              : "text-slate-600 hover:text-wice-blue hover:bg-slate-100"
           }
         >
           {children}

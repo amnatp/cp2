@@ -11,6 +11,9 @@ public class ShipmentDto
     /// <summary>AWB number (air) or BL number (sea/cross-border).</summary>
     public string? AwbBlNo { get; set; }
 
+    /// <summary>Master AWB number (air shipments only). Used for 17track lookups.</summary>
+    public string? MawbNo { get; set; }
+
     /// <summary>"AIR" | "SEA"</summary>
     public string Service { get; set; } = string.Empty;
 
@@ -34,6 +37,29 @@ public class ShipmentDto
 
     /// <summary>ISO date string of ETD — Estimated Time of Departure (yyyy-MM-dd, nullable).</summary>
     public string? Etd { get; set; }
+
+    // ── Milestone activity dates (air shipments) ────────────────────────────
+
+    /// <summary>Actual pickup date/time.</summary>
+    public string? PickupDate { get; set; }
+
+    /// <summary>Export customs clearance date/time.</summary>
+    public string? CustomsClearDate { get; set; }
+
+    /// <summary>Actual Time of Departure.</summary>
+    public string? Atd { get; set; }
+
+    /// <summary>Actual Time of Arrival.</summary>
+    public string? Ata { get; set; }
+
+    /// <summary>Release delivery order date/time.</summary>
+    public string? ReleaseDoDate { get; set; }
+
+    /// <summary>Import customs clearance date/time.</summary>
+    public string? ImportCustomsDate { get; set; }
+
+    /// <summary>Delivered date/time.</summary>
+    public string? DeliveredDate { get; set; }
 
     /// <summary>Human-readable references shown as pills (AWB, BL, PO, container…).</summary>
     public List<string> Refs { get; set; } = [];

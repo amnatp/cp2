@@ -107,7 +107,7 @@ export default function KpiEntryForm() {
                 onClick={() => { setService(tab.key); setValues({}); }}
                 className={
                   service === tab.key
-                    ? "rounded-lg px-3 py-1.5 text-sm font-semibold bg-wice-orange text-white shadow-sm"
+                    ? "rounded-lg px-3 py-1.5 text-sm font-semibold bg-wice-red text-white shadow-sm"
                     : "rounded-lg px-3 py-1.5 text-sm font-medium border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                 }
               >
@@ -123,7 +123,7 @@ export default function KpiEntryForm() {
             id="month-select"
             value={month}
             onChange={(e) => setMonth(Number(e.target.value))}
-            className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-wice-orange/40"
+            className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-wice-red/40"
           >
             {MONTH_ABBR.map((abbr, i) => (
               <option key={i + 1} value={i + 1}>{abbr}</option>
@@ -137,7 +137,7 @@ export default function KpiEntryForm() {
             id="year-select"
             value={year}
             onChange={(e) => setYear(Number(e.target.value))}
-            className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-wice-orange/40"
+            className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-wice-red/40"
           >
             {YEARS.map((y) => (
               <option key={y} value={y}>{y}</option>
@@ -191,7 +191,7 @@ export default function KpiEntryForm() {
                           min="0"
                           value={v.total ?? ""}
                           onChange={(e) => handleChange(row.criterionId, "total", e.target.value)}
-                          className="w-24 rounded border border-slate-200 px-2 py-1 text-center text-xs focus:outline-none focus:ring-2 focus:ring-wice-orange/40"
+                          className="w-24 rounded border border-slate-200 px-2 py-1 text-center text-xs focus:outline-none focus:ring-2 focus:ring-wice-red/40"
                           placeholder="—"
                         />
                       </td>
@@ -201,7 +201,7 @@ export default function KpiEntryForm() {
                           min="0"
                           value={v.missed ?? ""}
                           onChange={(e) => handleChange(row.criterionId, "missed", e.target.value)}
-                          className="w-24 rounded border border-slate-200 px-2 py-1 text-center text-xs focus:outline-none focus:ring-2 focus:ring-wice-orange/40"
+                          className="w-24 rounded border border-slate-200 px-2 py-1 text-center text-xs focus:outline-none focus:ring-2 focus:ring-wice-red/40"
                           placeholder="—"
                         />
                       </td>
@@ -236,7 +236,7 @@ export default function KpiEntryForm() {
                         min="0"
                         value={v.total ?? ""}
                         onChange={(e) => handleChange(row.criterionId, "total", e.target.value)}
-                        className="w-24 rounded border border-slate-200 px-2 py-1 text-center text-xs focus:outline-none focus:ring-2 focus:ring-wice-orange/40"
+                        className="w-24 rounded border border-slate-200 px-2 py-1 text-center text-xs focus:outline-none focus:ring-2 focus:ring-wice-red/40"
                         placeholder="—"
                       />
                     </td>
@@ -246,7 +246,7 @@ export default function KpiEntryForm() {
                         min="0"
                         value={v.missed ?? ""}
                         onChange={(e) => handleChange(row.criterionId, "missed", e.target.value)}
-                        className="w-24 rounded border border-slate-200 px-2 py-1 text-center text-xs focus:outline-none focus:ring-2 focus:ring-wice-orange/40"
+                        className="w-24 rounded border border-slate-200 px-2 py-1 text-center text-xs focus:outline-none focus:ring-2 focus:ring-wice-red/40"
                         placeholder="—"
                       />
                     </td>

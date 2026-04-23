@@ -1,7 +1,7 @@
 export const CUSTOMER_CODE = "MEAJOH,MEAJOH03";
 
 export const CATEGORY_COLORS = [
-  "#10b981", "#F47920", "#6366f1", "#e11d48", "#8b5cf6", "#06b6d4", "#f97316", "#3b82f6",
+  "#10b981", "#ED1C24", "#6366f1", "#e11d48", "#8b5cf6", "#06b6d4", "#f97316", "#3b82f6",
 ];
 
 export const CURRENT_YEAR = new Date().getFullYear();

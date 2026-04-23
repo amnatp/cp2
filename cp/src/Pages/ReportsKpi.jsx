@@ -1,4 +1,4 @@
-ï»¿import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageLoader } from "@/components/ui/spinner";
 import { useAuthFetch } from "@/lib/useAuthFetch";
@@ -123,7 +123,7 @@ export default function ReportsKpi() {
       })),
   [rows]);
 
-  if (loading) return <PageLoader message="Loading KPI dataâ€¦" />;
+  if (loading) return <PageLoader message="Loading KPI data…" />;
 
   if (error) return (
     <div className="py-24 text-center text-sm text-destructive">
@@ -136,7 +136,7 @@ export default function ReportsKpi() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Reports &amp; KPIs</h1>
-          <p className="mt-0.5 text-xs text-slate-400">KPI Customs brokerage â€” {periodLabel} performance</p>
+          <p className="mt-0.5 text-xs text-slate-400">KPI Customs brokerage — {periodLabel} performance</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <KpiModeTabs mode={mode} setMode={setMode} />
@@ -158,7 +158,7 @@ export default function ReportsKpi() {
                 onClick={() => setViewMode(vm)}
                 className={
                   viewMode === vm
-                    ? "rounded-md px-3 py-1.5 text-xs font-bold bg-wice-navy text-white shadow-sm transition-colors"
+                    ? "rounded-md px-3 py-1.5 text-xs font-bold bg-wice-blue text-white shadow-sm transition-colors"
                     : "rounded-md px-3 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
                 }
               >
@@ -175,7 +175,7 @@ export default function ReportsKpi() {
                   onClick={() => setSelectedQuarter(q.key)}
                   className={
                     selectedQuarter === q.key
-                      ? "rounded-md px-3 py-1.5 text-xs font-bold bg-wice-orange text-white shadow-sm transition-colors"
+                      ? "rounded-md px-3 py-1.5 text-xs font-bold bg-wice-red text-white shadow-sm transition-colors"
                       : "rounded-md px-3 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
                   }
                 >
@@ -200,7 +200,7 @@ export default function ReportsKpi() {
           )}
           <button
             onClick={() => navigate("/reports-kpi/entry")}
-            className="rounded-lg px-3 py-1.5 text-sm font-semibold bg-wice-orange text-white shadow-sm hover:bg-wice-orange-dark transition-colors"
+            className="rounded-lg px-3 py-1.5 text-sm font-semibold bg-wice-red text-white shadow-sm hover:bg-wice-red-dark transition-colors"
           >
             + New Entry
           </button>

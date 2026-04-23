@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { byTabFilter, matchesQuery } from "../components/shipments/shipmentsData";
 import ShipmentsTabs from "../components/shipments/ShipmentsTabs";
 import ShipmentsToolbar from "../components/shipments/ShipmentsToolbar";
@@ -14,6 +14,7 @@ export default function Shipments() {
   const [tab, setTab] = useState("ALL");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
+  const [direction, setDirection] = useState("All");
   const [lastDays, setLastDays] = useState(30);
 
   const [shipments, setShipments] = useState([]);
@@ -45,11 +46,12 @@ export default function Shipments() {
       .filter((s) => byTabFilter(s, tab))
       .filter((s) => matchesQuery(s, query))
       .filter((s) => (status === "All" ? true : s.status === status))
+      .filter((s) => (direction === "All" ? true : s.importOrExport?.toLowerCase() === direction.toLowerCase()))
       .filter((s) => {
         const d = s.createdDateTime ? new Date(s.createdDateTime) : null;
         return d ? d >= cutoff : true;
       });
-  }, [shipments, tab, query, status, lastDays]);
+  }, [shipments, tab, query, status, direction, lastDays]);
 
   return (
     <div>
@@ -66,7 +68,7 @@ export default function Shipments() {
       </div>
 
       <div className="mt-4">
-        <ShipmentsTabs value={tab} onChange={setTab} />
+        <ShipmentsTabs value={tab} onChange={setTab} direction={direction} onDirectionChange={setDirection} />
       </div>
 
       <ShipmentsToolbar
@@ -82,7 +84,7 @@ export default function Shipments() {
         <div>
           {error && <span className="text-red-600">{error}</span>}
           {!loading && !error && (
-            <>Showing <span className="font-semibold text-wice-navy">{filtered.length}</span> shipments</>
+            <>Showing <span className="font-semibold text-wice-blue">{filtered.length}</span> shipments</>
           )}
         </div>
         <Button className="sm:hidden">
@@ -92,7 +94,7 @@ export default function Shipments() {
 
       {loading ? (
         <div className="flex items-center justify-center py-24">
-          <InlineLoader message="Loading shipments…" />
+          <InlineLoader message="Loading shipments�" />
         </div>
       ) : (
         <>

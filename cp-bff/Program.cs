@@ -327,7 +327,7 @@ app.MapGet("/api/dashboard", async (string? period, string? direction, ClaimsPri
 .WithName("GetDashboard");
 
 // ── GET /api/value-spending ───────────────────────────────────────────────────
-app.MapGet("/api/value-spending", async (int? year, int? page, int? pageSize,
+app.MapGet("/api/value-spending", async (int? year,
     ClaimsPrincipal user, IamContext iam, IValueSpendingRepository repo, CancellationToken ct) =>
 {
     var cu = await ResolveCustomer(user, iam, ct);
@@ -335,7 +335,7 @@ app.MapGet("/api/value-spending", async (int? year, int? page, int? pageSize,
         return Results.Forbid();
 
     var y      = year ?? DateTime.UtcNow.Year;
-    var result = await repo.GetValueSpendingAsync(cu.CustomerCode, y, page ?? 1, pageSize ?? 200, ct);
+    var result = await repo.GetValueSpendingAsync(cu.CustomerCode, y, ct);
     return Results.Ok(result);
 })
 .RequireAuthorization()

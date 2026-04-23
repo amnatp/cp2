@@ -70,7 +70,7 @@ function StatCard({ title, value, sub, tone = "default" }) {
     good:    { card: "from-emerald-50 to-green-50/50 border-emerald-200",  bar: "bg-emerald-500", val: "text-emerald-700" },
     warn:    { card: "from-amber-50 to-yellow-50/50 border-amber-200",     bar: "bg-amber-500",   val: "text-amber-700" },
     bad:     { card: "from-red-50 to-rose-50/50 border-red-200",           bar: "bg-red-500",     val: "text-red-700" },
-    default: { card: "from-blue-50/60 to-slate-50 border-slate-200",       bar: "bg-wice-navy",   val: "text-wice-navy" },
+    default: { card: "from-blue-50/60 to-slate-50 border-slate-200",       bar: "bg-wice-blue",   val: "text-wice-blue" },
   };
   const s = toneStyles[tone] ?? toneStyles.default;
 

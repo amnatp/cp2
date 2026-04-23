@@ -44,15 +44,18 @@ public class AwbTrackingService(IHttpClientFactory httpClientFactory) : IAwbTrac
 
     private static AwbTrackingDto MapToDto(TrackAccepted item)
     {
-        var z1 = item.Track?.Z1;
+        var shipment = item.TrackInfo?.Shipment;
 
-        var events = z1?.Events?
+        var events = shipment?.AwbTrackingInfos?
+            .Where(e => !string.IsNullOrEmpty(e.Description))
             .Select(e => new AwbTrackingEventDto
             {
-                Date        = e.Timestamp,
-                Location    = e.Location,
-                Description = e.Description,
-                CountryCode = e.CountryCode,
+                Date        = e.Date,
+                Location    = e.Station,
+                Description = string.IsNullOrEmpty(e.StatusCode)
+                    ? e.Description
+                    : $"[{e.StatusCode}] {e.Description}",
+                CountryCode = null,
             })
             .OrderByDescending(e => e.Date)
             .ToList() ?? [];
@@ -62,14 +65,14 @@ public class AwbTrackingService(IHttpClientFactory httpClientFactory) : IAwbTrac
         return new AwbTrackingDto
         {
             Number          = item.Number ?? string.Empty,
-            LatestStatus    = z1?.LatestNote ?? latest?.Description,
+            LatestStatus    = shipment?.LatestStatus?.Status ?? latest?.Description,
             LatestLocation  = latest?.Location,
             LatestEventDate = latest?.Date,
             Events          = events,
         };
     }
 
-    // ── 17track API response models ───────────────────────────────────────────
+    // ── 17track AWB API v2 response models ────────────────────────────────────
 
     private sealed class TrackRoot
     {
@@ -91,8 +94,8 @@ public class AwbTrackingService(IHttpClientFactory httpClientFactory) : IAwbTrac
         [JsonPropertyName("number")]
         public string? Number { get; set; }
 
-        [JsonPropertyName("track")]
-        public TrackInfo? Track { get; set; }
+        [JsonPropertyName("track_info")]
+        public AwbTrackInfo? TrackInfo { get; set; }
     }
 
     private sealed class TrackRejected
@@ -101,36 +104,51 @@ public class AwbTrackingService(IHttpClientFactory httpClientFactory) : IAwbTrac
         public string? Number { get; set; }
     }
 
-    private sealed class TrackInfo
+    private sealed class AwbTrackInfo
     {
-        [JsonPropertyName("z1")]
-        public TrackSegment? Z1 { get; set; }
+        [JsonPropertyName("shipment")]
+        public AwbShipment? Shipment { get; set; }
     }
 
-    private sealed class TrackSegment
+    private sealed class AwbShipment
     {
-        [JsonPropertyName("a")]
-        public string? AirlineCode { get; set; }
+        [JsonPropertyName("latest_status")]
+        public AwbLatestStatus? LatestStatus { get; set; }
 
-        [JsonPropertyName("d")]
-        public List<TrackEvent>? Events { get; set; }
-
-        [JsonPropertyName("ln")]
-        public string? LatestNote { get; set; }
+        [JsonPropertyName("awb_tracking_infos")]
+        public List<AwbTrackingInfo>? AwbTrackingInfos { get; set; }
     }
 
-    private sealed class TrackEvent
+    private sealed class AwbLatestStatus
     {
-        [JsonPropertyName("a")]
-        public string? Location { get; set; }
+        [JsonPropertyName("status")]
+        public string? Status { get; set; }
+    }
 
-        [JsonPropertyName("z")]
-        public DateTime? Timestamp { get; set; }
+    private sealed class AwbTrackingInfo
+    {
+        [JsonPropertyName("flight_no")]
+        public string? FlightNo { get; set; }
 
-        [JsonPropertyName("d")]
+        [JsonPropertyName("status_code")]
+        public string? StatusCode { get; set; }
+
+        [JsonPropertyName("description")]
         public string? Description { get; set; }
 
-        [JsonPropertyName("c")]
-        public string? CountryCode { get; set; }
+        [JsonPropertyName("date")]
+        public DateTime? Date { get; set; }
+
+        [JsonPropertyName("station")]
+        public string? Station { get; set; }
+
+        [JsonPropertyName("pieces")]
+        public int? Pieces { get; set; }
+
+        [JsonPropertyName("weight")]
+        public string? Weight { get; set; }
+
+        [JsonPropertyName("weight_unit")]
+        public string? WeightUnit { get; set; }
     }
 }

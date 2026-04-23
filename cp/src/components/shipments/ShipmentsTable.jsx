@@ -9,6 +9,7 @@ import {
   flexRender,
 } from "@tanstack/react-table";
 import { formatDate, serviceIcon } from "./shipmentsData";
+import AirShipmentTimeline from "./AirShipmentTimeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,7 +56,7 @@ function DetailItem({ icon: Icon, label, children }) {
 function ExpandedDetail({ row }) {
   const s = row.original;
   return (
-    <div className="border-l-4 border-wice-orange/60 bg-gradient-to-r from-orange-50/40 to-transparent px-6 py-5 text-sm">
+    <div className="border-l-4 border-wice-red/60 bg-gradient-to-r from-orange-50/40 to-transparent px-6 py-5 text-sm">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-4">
         <DetailItem icon={FileText} label="Job No">{s.id}</DetailItem>
         <DetailItem icon={Package} label="Job Type">{s.jobType}</DetailItem>
@@ -78,6 +79,24 @@ function ExpandedDetail({ row }) {
           </div>
         </div>
       )}
+
+      {s.service === "AIR" && (
+        <div className="mt-4 pt-4 border-t border-border/50">
+          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70 mb-3">Shipment Timeline</div>
+          <AirShipmentTimeline
+            pickupDate={s.pickupDate}
+            customsClearDate={s.customsClearDate}
+            etd={s.etd}
+            atd={s.atd}
+            eta={s.eta}
+            ata={s.ata}
+            releaseDoDate={s.releaseDoDate}
+            importCustomsDate={s.importCustomsDate}
+            deliveredDate={s.deliveredDate}
+            importOrExport={s.importOrExport}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -94,7 +113,7 @@ const columns = [
     cell: ({ row }) => (
       <button
         onClick={row.getToggleExpandedHandler()}
-        className="p-1 rounded-md transition-all duration-200 hover:bg-wice-orange/10 hover:text-wice-orange"
+        className="p-1 rounded-md transition-all duration-200 hover:bg-wice-red/10 hover:text-wice-red"
       >
         <ChevronRight className={`h-4 w-4 transition-transform duration-200 ${row.getIsExpanded() ? "rotate-90" : ""}`} />
       </button>
@@ -105,7 +124,7 @@ const columns = [
     header: "AWB / BL #",
     size: 180,
     minSize: 120,
-    cell: ({ getValue }) => <div className="font-semibold text-wice-navy">{getValue() || "-"}</div>,
+    cell: ({ getValue }) => <div className="font-semibold text-wice-blue">{getValue() || "-"}</div>,
   },
   {
     accessorKey: "customerRef",
@@ -228,7 +247,7 @@ export default function ShipmentsTable({ rows }) {
       <Table className="w-full table-fixed">
         <TableHeader>
           {table.getHeaderGroups().map((hg) => (
-            <TableRow key={hg.id} className="bg-wice-navy hover:bg-wice-navy">
+            <TableRow key={hg.id} className="bg-wice-blue hover:bg-wice-blue">
               {hg.headers.map((header) => (
                 <TableHead
                   key={header.id}

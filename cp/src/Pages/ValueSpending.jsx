@@ -264,8 +264,8 @@ export default function ValueSpending() {
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card title={`Spending (${selectedMonthLabel})`} value={money(monthTotal)}  sub="LocalSellAmt" />
-        <Card title={`Outlay (${selectedMonthLabel})`}  value={money(monthOutlay)} sub="LocalAdvanceSellAmt" />
         <Card title="YTD Spending" value={money(ytdTotal)}  sub="Sum of all months" />
+        <Card title={`Outlay (${selectedMonthLabel})`}  value={money(monthOutlay)} sub="LocalAdvanceSellAmt" />
         <Card title="YTD Outlay"  value={money(ytdOutlay)} sub="Sum of all months" />
       </div>
 

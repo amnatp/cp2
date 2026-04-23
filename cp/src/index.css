@@ -27,15 +27,15 @@
   --radius-lg:   var(--radius);
   --radius-xl:   calc(var(--radius) + 4px);
 
-  /* WICE brand colors */
-  --color-wice-orange:      #F47920;
-  --color-wice-orange-dark: #d9651a;
-  --color-wice-navy:        #1A2B4A;
-  --color-wice-navy-dark:   #0f1e38;
-  --color-wice-navy-light:  #243560;
+  /* WICE brand colors — brandbook 2024 */
+  --color-wice-red:        #ED1C24;   /* WICE Red   — Pantone 1795 C */
+  --color-wice-red-dark:   #c5161c;
+  --color-wice-blue:       #2A388F;   /* WICE Blue  — Pantone 2370 C */
+  --color-wice-deep-blue:  #1A2067;   /* WICE Deep Blue — Pantone 281 C */
+  --color-wice-blue-light: #3d4fa3;   /* lighter tint for accents */
 }
 
-/* WICE Logistics theme — primary = orange, foreground = navy */
+/* WICE Logistics theme — primary = WICE Red, brand = WICE Blue */
 :root {
   --background:           oklch(1 0 0);
   --foreground:           oklch(0.22 0.065 256);
@@ -43,7 +43,7 @@
   --card-foreground:      oklch(0.22 0.065 256);
   --popover:              oklch(1 0 0);
   --popover-foreground:   oklch(0.22 0.065 256);
-  --primary:              oklch(0.70 0.182 53);   /* #F47920 */
+  --primary:              oklch(0.529 0.228 27);  /* #ED1C24 WICE Red */
   --primary-foreground:   oklch(1 0 0);
   --secondary:            oklch(0.95 0.01 256);
   --secondary-foreground: oklch(0.22 0.065 256);
@@ -54,7 +54,7 @@
   --destructive:          oklch(0.577 0.245 27);
   --border:               oklch(0.929 0.006 264);
   --input:                oklch(0.929 0.006 264);
-  --ring:                 oklch(0.70 0.182 53);   /* #F47920 */
+  --ring:                 oklch(0.529 0.228 27);  /* #ED1C24 WICE Red */
   --radius:               0.75rem;
 }
 

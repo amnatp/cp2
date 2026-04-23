@@ -7,23 +7,19 @@ namespace cp_data.Repositories;
 public interface IValueSpendingRepository
 {
     Task<ValueSpendingResponseDto> GetValueSpendingAsync(
-        string customerCodes, int year, int page = 1, int pageSize = 200, CancellationToken ct = default);
+        string customerCodes, int year, CancellationToken ct = default);
 }
 
 public class ValueSpendingRepository(OneDatabaseContext db) : IValueSpendingRepository
 {
     public async Task<ValueSpendingResponseDto> GetValueSpendingAsync(
-        string customerCodes, int year, int page = 1, int pageSize = 200, CancellationToken ct = default)
+        string customerCodes, int year, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(customerCodes))
             throw new ArgumentException("Customer codes are required.", nameof(customerCodes));
 
         if (year < 2000 || year > DateTime.UtcNow.Year + 1)
             throw new ArgumentOutOfRangeException(nameof(year), $"Year {year} is outside the valid range.");
-
-        if (page < 1)     page = 1;
-        if (pageSize < 1) pageSize = 200;
-        if (pageSize > 500) pageSize = 500;
 
         var codes = customerCodes
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -62,8 +58,6 @@ public class ValueSpendingRepository(OneDatabaseContext db) : IValueSpendingRepo
             .OrderBy(r => r.Category)
             .ThenBy(r => r.ChargeGroup)
             .ThenBy(r => r.Month)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
             .ToListAsync(ct);
 
         var demurrage = await db.SalesPerformanceItemCharges
