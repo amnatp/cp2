@@ -150,6 +150,62 @@ static async Task<CustomerUser?> ResolveCustomer(ClaimsPrincipal user, IamContex
     return await iam.CustomerUsers.FindAsync([email], ct);
 }
 
+static DateTime? GetPeriodCutoff(string? period)
+{
+    var today = DateTime.UtcNow.Date;
+    return period?.ToLowerInvariant() switch
+    {
+        "ytd" => new DateTime(today.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        "mtd" => new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc),
+        "wtd" => today.AddDays(-(((int)today.DayOfWeek + 6) % 7)),
+        _ => null,
+    };
+}
+
+static bool IsInDashboardPeriod(ShipmentDto shipment, DateTime? cutoff)
+{
+    if (!cutoff.HasValue) return true;
+
+    var primary = shipment.ImportOrExport == "Export" ? shipment.Etd : shipment.Eta;
+    var secondary = shipment.ImportOrExport == "Export" ? shipment.Eta : shipment.Etd;
+
+    if (DateTime.TryParse(primary, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var primaryDate))
+        return primaryDate >= cutoff.Value;
+    if (DateTime.TryParse(secondary, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var secondaryDate))
+        return secondaryDate >= cutoff.Value;
+    return false;
+}
+
+static List<ShipmentDto> ApplyDashboardShipmentCriteria(
+    IEnumerable<ShipmentDto> source,
+    string? period,
+    string? direction,
+    string? service = null)
+{
+    var cutoff = GetPeriodCutoff(period);
+    var filtered = source.Where(s => IsInDashboardPeriod(s, cutoff));
+
+    if (!string.IsNullOrWhiteSpace(direction) && !direction.Equals("all", StringComparison.OrdinalIgnoreCase))
+    {
+        var dir = direction.Equals("import", StringComparison.OrdinalIgnoreCase) ? "Import" : "Export";
+        filtered = filtered.Where(s => s.ImportOrExport == dir);
+    }
+
+    if (!string.IsNullOrWhiteSpace(service) && !service.Equals("all", StringComparison.OrdinalIgnoreCase))
+        filtered = filtered.Where(s => s.Service == service);
+
+    return filtered.ToList();
+}
+
+static int? QueryInt(HttpRequest request, string key) =>
+    int.TryParse(request.Query[key].ToString(), out var value) ? value : null;
+
+static string? QueryString(HttpRequest request, string key)
+{
+    var value = request.Query[key].ToString();
+    return string.IsNullOrWhiteSpace(value) ? null : value;
+}
+
 // ── GET /api/me ───────────────────────────────────────────────────────────────
 app.MapGet("/api/me", async (ClaimsPrincipal user, IamContext iam, CancellationToken ct) =>
 {
@@ -161,14 +217,32 @@ app.MapGet("/api/me", async (ClaimsPrincipal user, IamContext iam, CancellationT
 .WithName("GetMe");
 
 // ── GET /api/shipments ────────────────────────────────────────────────────────
-app.MapGet("/api/shipments", async (int? page, int? pageSize, ClaimsPrincipal user,
+app.MapGet("/api/shipments", async (ClaimsPrincipal user, HttpRequest request,
     IamContext iam, IShipmentRepository repo, CancellationToken ct) =>
 {
     var cu = await ResolveCustomer(user, iam, ct);
     if (cu is null || string.IsNullOrWhiteSpace(cu.CustomerCode))
         return Results.Forbid();
 
-    var shipments = await repo.GetShipmentsAsync(cu.CustomerCode, page ?? 1, pageSize ?? 200, ct);
+    var page = QueryInt(request, "page");
+    var pageSize = QueryInt(request, "pageSize");
+    var period = QueryString(request, "period");
+    var direction = QueryString(request, "direction");
+    var service = QueryString(request, "service");
+
+    var hasDashboardCriteria = !string.IsNullOrWhiteSpace(period)
+        || !string.IsNullOrWhiteSpace(direction)
+        || !string.IsNullOrWhiteSpace(service);
+
+    var shipments = (await repo.GetShipmentsAsync(
+        cu.CustomerCode,
+        hasDashboardCriteria ? 1 : page ?? 1,
+        hasDashboardCriteria ? pageSize ?? 5000 : pageSize ?? 200,
+        ct)).ToList();
+
+    if (hasDashboardCriteria)
+        shipments = ApplyDashboardShipmentCriteria(shipments, period, direction, service);
+
     return Results.Ok(shipments);
 })
 .RequireAuthorization()
@@ -242,27 +316,9 @@ app.MapGet("/api/dashboard", async (string? period, string? direction, ClaimsPri
     if (cu is null || string.IsNullOrWhiteSpace(cu.CustomerCode))
         return Results.Forbid();
 
-    var all = (await repo.GetShipmentsAsync(cu.CustomerCode, page: 1, pageSize: 500, ct)).ToList();
+    var all = (await repo.GetShipmentsAsync(cu.CustomerCode, page: 1, pageSize: 5000, ct)).ToList();
 
-    // ── Period filter ─────────────────────────────────────────────────────────
-    var today = DateTime.UtcNow.Date;
-    DateTime? cutoff = period?.ToLowerInvariant() switch
-    {
-        "ytd"  => new DateTime(today.Year, 1, 1),
-        "mtd"  => new DateTime(today.Year, today.Month, 1),
-        "wtd"  => today.AddDays(-(int)today.DayOfWeek == 0 ? 6 : (int)today.DayOfWeek - 1),
-        _      => null,
-    };
-
-    var filtered = cutoff.HasValue
-        ? all.Where(s => DateOnly.TryParse(s.Etd, out var d) && d >= DateOnly.FromDateTime(cutoff.Value)).ToList()
-        : all;
-
-    if (!string.IsNullOrWhiteSpace(direction) && direction.ToLowerInvariant() != "all")
-    {
-        var dir = direction.Equals("import", StringComparison.OrdinalIgnoreCase) ? "Import" : "Export";
-        filtered = filtered.Where(s => s.ImportOrExport == dir).ToList();
-    }
+    var filtered = ApplyDashboardShipmentCriteria(all, period, direction);
 
     var byService = filtered
         .GroupBy(s => s.Service)

@@ -1,14 +1,21 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { byTabFilter, matchesQuery } from "../components/shipments/shipmentsData";
+import { matchesQuery } from "../components/shipments/shipmentsData";
 import ShipmentsTabs from "../components/shipments/ShipmentsTabs";
 import ShipmentsToolbar from "../components/shipments/ShipmentsToolbar";
 import ShipmentsTable from "../components/shipments/ShipmentsTable";
 import ShipmentsCards from "../components/shipments/ShipmentsCards";
-import AirKpiCards from "../components/shipments/AirKpiCards";
+import ShipmentKpiCards from "../components/shipments/ShipmentKpiCards";
 import { Button } from "@/components/ui/button";
 import { InlineLoader } from "@/components/ui/spinner";
 import { useAuthFetch } from "@/lib/useAuthFetch";
 import { apiErrorMessage } from "@/lib/utils";
+
+const PERIODS = [
+  { key: "WTD", label: "WTD" },
+  { key: "MTD", label: "MTD" },
+  { key: "YTD", label: "YTD" },
+  { key: "ALL", label: "All" },
+];
 
 export default function Shipments() {
   const authFetch = useAuthFetch();
@@ -16,7 +23,7 @@ export default function Shipments() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
   const [direction, setDirection] = useState("All");
-  const [lastDays, setLastDays] = useState(30);
+  const [period, setPeriod] = useState("MTD");
 
   const [shipments, setShipments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -24,9 +31,16 @@ export default function Shipments() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const params = new URLSearchParams({
+      pageSize: "5000",
+      period: period.toLowerCase(),
+      direction: direction.toLowerCase(),
+    });
+    if (tab !== "ALL") params.set("service", tab);
+
     setLoading(true);
     setError(null);
-    authFetch(`/api/shipments`, { signal: controller.signal })
+    authFetch(`/api/shipments?${params}`, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw Object.assign(new Error("fetch"), { status: res.status });
         return res.json();
@@ -37,22 +51,13 @@ export default function Shipments() {
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, [authFetch]);
+  }, [authFetch, period, direction, tab]);
 
   const filtered = useMemo(() => {
-    const now = new Date();
-    const cutoff = new Date(now);
-    cutoff.setDate(now.getDate() - lastDays);
     return shipments
-      .filter((s) => byTabFilter(s, tab))
       .filter((s) => matchesQuery(s, query))
-      .filter((s) => (status === "All" ? true : s.status === status))
-      .filter((s) => (direction === "All" ? true : s.importOrExport?.toLowerCase() === direction.toLowerCase()))
-      .filter((s) => {
-        const d = s.createdDateTime ? new Date(s.createdDateTime) : null;
-        return d ? d >= cutoff : true;
-      });
-  }, [shipments, tab, query, status, direction, lastDays]);
+      .filter((s) => (status === "All" ? true : s.status === status));
+  }, [shipments, query, status]);
 
   return (
     <div>
@@ -72,9 +77,27 @@ export default function Shipments() {
         <ShipmentsTabs value={tab} onChange={setTab} direction={direction} onDirectionChange={setDirection} />
       </div>
 
-      {!loading && tab === "AIR" && (
+      <div className="mt-3 flex justify-end">
+        <div className="flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
+          {PERIODS.map((p) => (
+            <button
+              key={p.key}
+              onClick={() => setPeriod(p.key)}
+              className={
+                period === p.key
+                  ? "rounded-md bg-wice-blue px-3 py-1.5 text-xs font-bold text-white shadow-sm transition-colors"
+                  : "rounded-md px-3 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
+              }
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {!loading && tab !== "ALL" && (
         <div className="mt-4">
-          <AirKpiCards rows={filtered} />
+          <ShipmentKpiCards tab={tab} rows={filtered} />
         </div>
       )}
 
@@ -83,8 +106,6 @@ export default function Shipments() {
         setQuery={setQuery}
         status={status}
         setStatus={setStatus}
-        lastDays={lastDays}
-        setLastDays={setLastDays}
       />
 
       <div className="mt-4 flex items-center justify-between text-sm text-slate-600">

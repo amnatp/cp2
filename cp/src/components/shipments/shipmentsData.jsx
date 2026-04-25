@@ -30,11 +30,6 @@ const SEA_JOB_TYPES = new Set(["SE", "PSE", "JSE", "KSE", "GP", "LC", "FC", "SI"
 
 export function byTabFilter(s, tabKey) {
   if (tabKey === "ALL") return true;
-  if (tabKey === "AIR") return AIR_JOB_TYPES.has(s.jobType);
-  if (tabKey === "SEA") return SEA_JOB_TYPES.has(s.jobType);
-  if (tabKey === "CUSTOMS") {
-    return s.status === "In Customs" || ["Hold", "Pending Docs"].includes(s.customsStatus);
-  }
   return s.service === tabKey;
 }
 

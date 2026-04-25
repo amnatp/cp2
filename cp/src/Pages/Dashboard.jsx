@@ -6,10 +6,7 @@ import { useAuthFetch } from "@/lib/useAuthFetch";
 import { apiErrorMessage } from "@/lib/utils";
 import { asDate } from "@/lib/fmt.js";
 import DashboardKpiCards from "../components/dashboard/DashboardKpiCards";
-import DashboardStatusDonut from "../components/dashboard/DashboardStatusDonut";
 import DashboardExceptions from "../components/dashboard/DashboardExceptions";
-import DashboardRecent from "../components/dashboard/DashboardRecent";
-import DashboardPortDonut from "../components/dashboard/DashboardPortDonut";
 import AirDashboardTab from "../components/dashboard/AirDashboardTab";
 import SeaDashboardTab from "../components/dashboard/SeaDashboardTab";
 import CrossborderDashboardTab from "../components/dashboard/CrossborderDashboardTab";
@@ -31,30 +28,6 @@ const DIRECTIONS = [
 
 // ── Shipment Insight helpers ──────────────────────────────────────────────────
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-
-function getPeriodStart(period) {
-  const p = (period || "YTD").toUpperCase();
-  const now = new Date();
-  if (p === "ALL") return null;
-  if (p === "WTD") {
-    const day = now.getDay();
-    const diffFromMonday = (day + 6) % 7;
-    const monday = new Date(now);
-    monday.setDate(now.getDate() - diffFromMonday);
-    monday.setHours(0, 0, 0, 0);
-    return monday;
-  }
-  if (p === "MTD") return new Date(now.getFullYear(), now.getMonth(), 1);
-  return new Date(now.getFullYear(), 0, 1);
-}
-
-function isInPeriod(dateStr, period) {
-  const d = asDate(dateStr);
-  if (!d) return false;
-  if ((period || "").toUpperCase() === "ALL") return true;
-  const start = getPeriodStart(period);
-  return start ? d >= start && d <= new Date() : true;
-}
 
 function sumByKey(list, keyFn, valueFn) {
   const m = new Map();
@@ -123,7 +96,12 @@ export default function Dashboard() {
     try {
       setInsightLoading(true);
       setInsightError(null);
-      const res = await authFetch("/api/shipments?pageSize=5000");
+      const params = new URLSearchParams({
+        pageSize: "5000",
+        period,
+        direction,
+      });
+      const res = await authFetch(`/api/shipments?${params}`);
       if (!res.ok) throw Object.assign(new Error("fetch"), { status: res.status });
       const json = await res.json();
       setAllShipments(Array.isArray(json) ? json : (json?.items ?? []));
@@ -132,15 +110,12 @@ export default function Dashboard() {
     } finally {
       setInsightLoading(false);
     }
-  }, [authFetch]);
+  }, [authFetch, period, direction]);
 
   useEffect(() => { loadInsightShipments(); }, [loadInsightShipments]);
 
-  // ── Insight: filter by page-level period and derive per-service data ─────
-  const insightShipments = useMemo(() => {
-    const dateKey = (s) => s.etd ?? s.eta ?? s.createdDateTime;
-    return allShipments.filter((s) => isInPeriod(dateKey(s), period));
-  }, [allShipments, period]);
+  // ── Insight: derive per-service data from the same server-side criteria ──
+  const insightShipments = allShipments;
 
   // Air
   const airShipments = useMemo(() =>
@@ -313,13 +288,8 @@ export default function Dashboard() {
     return () => { cancelled = true; };
   }, [authFetch, period, direction]);
 
-  const kpis             = data?.kpis             ?? { booked: 0, arriving: 0, clearanceDays: null, inTransit: 0, total: 0, delivered: 0, air: 0, sea: 0, customs: 0, inland: 0, crossBorder: 0 };
-  const donutData        = data?.donutData        ?? [];
-  const exceptions       = data?.exceptions       ?? [];
-  const recent           = data?.recent           ?? [];
-  const airRoutes        = data?.airRoutes        ?? [];
-  const seaRoutes        = data?.seaRoutes        ?? [];
-  const crossBorderRoutes = data?.crossBorderRoutes ?? [];
+  const kpis = data?.kpis ?? { booked: 0, arriving: 0, clearanceDays: null, inTransit: 0, total: 0, delivered: 0, air: 0, sea: 0, customs: 0, inland: 0, crossBorder: 0 };
+  const exceptions = data?.exceptions ?? [];
 
   const periodLabel = PERIODS.find((p) => p.key === period)?.label ?? "";
 
@@ -473,23 +443,10 @@ export default function Dashboard() {
         )}
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <DashboardStatusDonut donutData={donutData} />
-        </div>
-        <div className="lg:col-span-7">
-          <DashboardExceptions exceptions={exceptions} />
-          <div className="mt-4">
-            <DashboardRecent recent={recent} />
-          </div>
-        </div>
+      <div className="mt-4">
+        <DashboardExceptions exceptions={exceptions} />
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <DashboardPortDonut title="Air — top routes (shipments)" data={airRoutes} />
-        <DashboardPortDonut title="Sea — top routes (containers)" data={seaRoutes} />
-        <DashboardPortDonut title="Cross-border — top routes (shipments)" data={crossBorderRoutes} />
-      </div>
     </div>
   );
 }

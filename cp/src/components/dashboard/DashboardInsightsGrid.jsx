@@ -160,31 +160,6 @@ export default function DashboardInsightsGrid({ kind, loading, error, onRetry, t
 
   return (
     <>
-      {isAir ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-          <Kpi label="Booked"      value={fmtNum(totals?.booked ?? 0)}      tone="muted" />
-          <Kpi label="Pickup"      value={fmtNum(totals?.pickup ?? 0)}      tone="primary" />
-          <Kpi label="Departed"    value={fmtNum(totals?.departed ?? 0)}    tone="warning" />
-          <Kpi label="Arrival"     value={fmtNum(totals?.arrival ?? 0)}     tone="accent" />
-          <Kpi label="Released DO" value={fmtNum(totals?.releasedDo ?? 0)} tone="primary" />
-          <Kpi label="Delivery"    value={fmtNum(totals?.delivery ?? 0)}    tone="success" />
-        </div>
-      ) : isSea ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          <Kpi label="Empty"      value={fmtNum(totals?.empty ?? 0)}     tone="muted" />
-          <Kpi label="Depart"     value={fmtNum(totals?.depart ?? 0)}    tone="primary" />
-          <Kpi label="In-Transit" value={fmtNum(totals?.inTransit ?? 0)} tone="warning" />
-          <Kpi label="Arrival"    value={fmtNum(totals?.arrival ?? 0)}   tone="accent" />
-          <Kpi label="Delivery"   value={fmtNum(totals?.delivery ?? 0)}  tone="success" />
-        </div>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-3">
-          <Kpi label="Total Shipments" value={fmtNum(totals?.totalShipments ?? 0)} tone="primary" />
-          <Kpi label={middleKpiLabel}  value={middleKpiValue}                      tone="accent" />
-          <Kpi label="Import / Export" value={`${fmtNum(totals?.importCount ?? 0)} / ${fmtNum(totals?.exportCount ?? 0)}`} tone="success" />
-        </div>
-      )}
-
       {importDonutCards.length > 0 || exportDonutCards.length > 0 ? (
         <>
           {exportDonutCards.length > 0 && (

@@ -1,11 +1,11 @@
 import React from "react";
 import { STATUS_OPTIONS } from "./shipmentsData";
 
-export default function ShipmentsToolbar({ query, setQuery, status, setStatus, lastDays, setLastDays }) {
+export default function ShipmentsToolbar({ query, setQuery, status, setStatus }) {
   return (
     <div className="mt-4 rounded-2xl border bg-white p-4">
       <div className="grid gap-3 lg:grid-cols-12">
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-9">
           <div className="relative">
             <span className="absolute left-3 top-2.5 text-slate-400">🔎</span>
             <input
@@ -28,20 +28,6 @@ export default function ShipmentsToolbar({ query, setQuery, status, setStatus, l
             ))}
           </select>
         </div>
-
-        <div className="lg:col-span-3">
-          <select
-            value={lastDays}
-            onChange={(e) => setLastDays(Number(e.target.value))}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-slate-300"
-          >
-            <option value={7}>Last 7 days</option>
-            <option value={30}>Last 30 days</option>
-            <option value={90}>Last 90 days</option>
-            <option value={365}>Last 12 months</option>
-            <option value={9999}>All time</option>
-          </select>
-        </div>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
@@ -52,7 +38,7 @@ export default function ShipmentsToolbar({ query, setQuery, status, setStatus, l
           <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-500" /> Delayed</span>
         </div>
         <button
-          onClick={() => { setQuery(""); setStatus("All"); setLastDays(9999); }}
+          onClick={() => { setQuery(""); setStatus("All"); }}
           className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 hover:bg-slate-50"
         >
           Reset

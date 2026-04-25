@@ -32,7 +32,7 @@ export default function ReportsKpi() {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [viewMode, setViewMode] = useState("year");
+  const [viewMode, setViewMode] = useState("quarter");
   const [selectedYear, setSelectedYear] = useState(CURRENT_YEAR);
   const [selectedQuarter, setSelectedQuarter] = useState(Math.ceil(CURRENT_MONTH / 3));
   const [selectedMonth, setSelectedMonth] = useState(CURRENT_MONTH);
@@ -123,7 +123,7 @@ export default function ReportsKpi() {
       })),
   [rows]);
 
-  if (loading) return <PageLoader message="Loading KPI data…" />;
+  if (loading) return <PageLoader message="Loading KPI dataï¿½" />;
 
   if (error) return (
     <div className="py-24 text-center text-sm text-destructive">
@@ -136,7 +136,7 @@ export default function ReportsKpi() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Reports &amp; KPIs</h1>
-          <p className="mt-0.5 text-xs text-slate-400">KPI Customs brokerage — {periodLabel} performance</p>
+          <p className="mt-0.5 text-xs text-slate-400">KPI Customs brokerage ï¿½ {periodLabel} performance</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <KpiModeTabs mode={mode} setMode={setMode} />
