@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Globalization;
 using cp_bff.Services;
 using cp_data.Data;
 using cp_data.Models;
@@ -7,6 +8,11 @@ using cp_data.ViewModels;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+
+// Force invariant (Gregorian) culture so DateTime.ToString("yyyy-MM-dd") never
+// renders Thai Buddhist Era years on hosts where the OS locale is th-TH.
+CultureInfo.DefaultThreadCurrentCulture   = CultureInfo.InvariantCulture;
+CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 

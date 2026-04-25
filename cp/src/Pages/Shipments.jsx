@@ -4,6 +4,7 @@ import ShipmentsTabs from "../components/shipments/ShipmentsTabs";
 import ShipmentsToolbar from "../components/shipments/ShipmentsToolbar";
 import ShipmentsTable from "../components/shipments/ShipmentsTable";
 import ShipmentsCards from "../components/shipments/ShipmentsCards";
+import AirKpiCards from "../components/shipments/AirKpiCards";
 import { Button } from "@/components/ui/button";
 import { InlineLoader } from "@/components/ui/spinner";
 import { useAuthFetch } from "@/lib/useAuthFetch";
@@ -71,6 +72,12 @@ export default function Shipments() {
         <ShipmentsTabs value={tab} onChange={setTab} direction={direction} onDirectionChange={setDirection} />
       </div>
 
+      {!loading && tab === "AIR" && (
+        <div className="mt-4">
+          <AirKpiCards rows={filtered} />
+        </div>
+      )}
+
       <ShipmentsToolbar
         query={query}
         setQuery={setQuery}
@@ -94,7 +101,7 @@ export default function Shipments() {
 
       {loading ? (
         <div className="flex items-center justify-center py-24">
-          <InlineLoader message="Loading shipments…" />
+          <InlineLoader message="Loading shipmentsâ€¦" />
         </div>
       ) : (
         <>

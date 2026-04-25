@@ -22,7 +22,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
 
         if (page < 1)     page = 1;
         if (pageSize < 1) pageSize = 200;
-        if (pageSize > 500) pageSize = 500;
+        if (pageSize > 5000) pageSize = 5000;
 
         var codes = customerCode.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -114,7 +114,7 @@ public class ShipmentRepository(OneDatabaseContext db) : IShipmentRepository
             .Concat(crossBorder)
             .Concat(transport)
             .Concat(customs)
-            .OrderByDescending(r => r.Eta)
+            .OrderByDescending(r => r.CreatedDateTime)
             .Skip((page - 1) * pageSize)
             .Take(pageSize);
     }

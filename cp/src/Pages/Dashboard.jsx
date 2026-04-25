@@ -1,14 +1,20 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { PageLoader } from "@/components/ui/spinner";
 import { useAuthFetch } from "@/lib/useAuthFetch";
 import { apiErrorMessage } from "@/lib/utils";
+import { asDate } from "@/lib/fmt.js";
 import DashboardKpiCards from "../components/dashboard/DashboardKpiCards";
 import DashboardStatusDonut from "../components/dashboard/DashboardStatusDonut";
 import DashboardExceptions from "../components/dashboard/DashboardExceptions";
 import DashboardRecent from "../components/dashboard/DashboardRecent";
 import DashboardPortDonut from "../components/dashboard/DashboardPortDonut";
+import AirDashboardTab from "../components/dashboard/AirDashboardTab";
+import SeaDashboardTab from "../components/dashboard/SeaDashboardTab";
+import CrossborderDashboardTab from "../components/dashboard/CrossborderDashboardTab";
+import TransportDashboardTab from "../components/dashboard/TransportDashboardTab";
+import CustomsDashboardTab from "../components/dashboard/CustomsDashboardTab";
 
 const PERIODS = [
   { key: "wtd", label: "WTD" },
@@ -23,6 +29,82 @@ const DIRECTIONS = [
   { key: "export", label: "Export" },
 ];
 
+// ── Shipment Insight helpers ──────────────────────────────────────────────────
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function getPeriodStart(period) {
+  const p = (period || "YTD").toUpperCase();
+  const now = new Date();
+  if (p === "ALL") return null;
+  if (p === "WTD") {
+    const day = now.getDay();
+    const diffFromMonday = (day + 6) % 7;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - diffFromMonday);
+    monday.setHours(0, 0, 0, 0);
+    return monday;
+  }
+  if (p === "MTD") return new Date(now.getFullYear(), now.getMonth(), 1);
+  return new Date(now.getFullYear(), 0, 1);
+}
+
+function isInPeriod(dateStr, period) {
+  const d = asDate(dateStr);
+  if (!d) return false;
+  if ((period || "").toUpperCase() === "ALL") return true;
+  const start = getPeriodStart(period);
+  return start ? d >= start && d <= new Date() : true;
+}
+
+function sumByKey(list, keyFn, valueFn) {
+  const m = new Map();
+  for (const x of list) {
+    const k = (keyFn(x) ?? "").toString().trim();
+    if (!k) continue;
+    const v = Number(valueFn(x)) || 0;
+    m.set(k, (m.get(k) || 0) + v);
+  }
+  return m;
+}
+
+function topNWithOther(map, n = 6) {
+  const rows = Array.from(map.entries())
+    .map(([name, value]) => ({ name, value }))
+    .filter((r) => r.value > 0)
+    .sort((a, b) => b.value - a.value);
+  if (rows.length <= n) return rows;
+  const head = rows.slice(0, n);
+  const other = rows.slice(n).reduce((s, r) => s + r.value, 0);
+  return other > 0 ? [...head, { name: "Other", value: other }] : head;
+}
+
+function emptyMonthly() {
+  return MONTHS.map((m) => ({
+    month: m,
+    importTrips: 0, exportTrips: 0,
+    importPcs: 0,   exportPcs: 0,
+  }));
+}
+
+function buildMonthly(list, isImportFn, isExportFn, pcsKey = null) {
+  const base = emptyMonthly();
+  for (const s of list) {
+    const d = asDate(s.etd ?? s.eta ?? s.createdDateTime);
+    if (!d) continue;
+    const idx = d.getMonth();
+    const pcs = pcsKey ? (s[pcsKey] ?? 0) : 0;
+    if (isImportFn(s)) {
+      base[idx].importTrips += 1;
+      base[idx].importPcs  += pcs;
+    }
+    if (isExportFn(s)) {
+      base[idx].exportTrips += 1;
+      base[idx].exportPcs  += pcs;
+    }
+  }
+  return base;
+}
+
 export default function Dashboard() {
   const authFetch = useAuthFetch();
   const [period, setPeriod] = useState("mtd");
@@ -30,6 +112,192 @@ export default function Dashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // ── Shipment Insight state ─────────────────────────────────────────────────
+  const [activeTab, setActiveTab] = useState("air");
+  const [allShipments, setAllShipments] = useState([]);
+  const [insightLoading, setInsightLoading] = useState(true);
+  const [insightError, setInsightError] = useState(null);
+
+  const loadInsightShipments = useCallback(async () => {
+    try {
+      setInsightLoading(true);
+      setInsightError(null);
+      const res = await authFetch("/api/shipments?pageSize=5000");
+      if (!res.ok) throw Object.assign(new Error("fetch"), { status: res.status });
+      const json = await res.json();
+      setAllShipments(Array.isArray(json) ? json : (json?.items ?? []));
+    } catch (e) {
+      setInsightError(apiErrorMessage(e));
+    } finally {
+      setInsightLoading(false);
+    }
+  }, [authFetch]);
+
+  useEffect(() => { loadInsightShipments(); }, [loadInsightShipments]);
+
+  // ── Insight: filter by page-level period and derive per-service data ─────
+  const insightShipments = useMemo(() => {
+    const dateKey = (s) => s.etd ?? s.eta ?? s.createdDateTime;
+    return allShipments.filter((s) => isInPeriod(dateKey(s), period));
+  }, [allShipments, period]);
+
+  // Air
+  const airShipments = useMemo(() =>
+    insightShipments.filter((s) => s.service === "AIR"), [insightShipments]);
+
+  const airTotals = useMemo(() => {
+    let booked = 0, pickup = 0, departed = 0, arrival = 0, releasedDo = 0, delivery = 0;
+    for (const s of airShipments) {
+      if (s.deliveredDate)   delivery   += 1;
+      else if (s.releaseDoDate) releasedDo += 1;
+      else if (s.ata)        arrival    += 1;
+      else if (s.atd)        departed   += 1;
+      else if (s.pickupDate) pickup     += 1;
+      else                   booked     += 1;
+    }
+    return { booked, pickup, departed, arrival, releasedDo, delivery };
+  }, [airShipments]);
+
+  const airMonthly = useMemo(() =>
+    buildMonthly(
+      airShipments,
+      (s) => s.importOrExport === "Import",
+      (s) => s.importOrExport === "Export",
+    ), [airShipments]);
+
+  const airImport = useMemo(() => airShipments.filter((s) => s.importOrExport === "Import"), [airShipments]);
+  const airExport = useMemo(() => airShipments.filter((s) => s.importOrExport === "Export"), [airShipments]);
+
+  const airDonutCards = useMemo(() => [
+    { title: "Import Shipments by Origin",      data: topNWithOther(sumByKey(airImport, (s) => s.origin, () => 1)), valueDp: 0 },
+    { title: "Import Shipments by Destination", data: topNWithOther(sumByKey(airImport, (s) => s.destination, () => 1)), valueDp: 0 },
+    { title: "Export Shipments by Origin",      data: topNWithOther(sumByKey(airExport, (s) => s.origin, () => 1)), valueDp: 0 },
+    { title: "Export Shipments by Destination", data: topNWithOther(sumByKey(airExport, (s) => s.destination, () => 1)), valueDp: 0 },
+  ], [airImport, airExport]);
+
+  // Sea
+  const seaShipments = useMemo(() =>
+    insightShipments.filter((s) => s.service === "SEA"), [insightShipments]);
+
+  const seaTotals = useMemo(() => {
+    const now = new Date();
+    let empty = 0, depart = 0, inTransit = 0, arrival = 0, delivery = 0;
+    for (const s of seaShipments) {
+      const atd = asDate(s.atd);
+      const ata = asDate(s.ata);
+      if (ata) {
+        const days = (now - ata) / 86400000;
+        if (days > 5) delivery += 1; else arrival += 1;
+      } else if (atd) {
+        const days = (now - atd) / 86400000;
+        if (days > 3) inTransit += 1; else depart += 1;
+      } else {
+        empty += 1;
+      }
+    }
+    const totalContainers = seaShipments.reduce((sum, s) => sum + (s.totalContainers ?? 0), 0);
+    return { empty, depart, inTransit, arrival, delivery, totalContainers, totalShipments: seaShipments.length };
+  }, [seaShipments]);
+
+  const seaMonthly = useMemo(() =>
+    buildMonthly(
+      seaShipments,
+      (s) => s.importOrExport === "Import",
+      (s) => s.importOrExport === "Export",
+      "totalContainers",
+    ), [seaShipments]);
+
+  const seaImport = useMemo(() => seaShipments.filter((s) => s.importOrExport === "Import"), [seaShipments]);
+  const seaExport = useMemo(() => seaShipments.filter((s) => s.importOrExport === "Export"), [seaShipments]);
+
+  const seaDonutCards = useMemo(() => [
+    { title: "Import Containers by Origin",      data: topNWithOther(sumByKey(seaImport, (s) => s.origin, (s) => s.totalContainers ?? 1)), valueDp: 0 },
+    { title: "Import Containers by Destination", data: topNWithOther(sumByKey(seaImport, (s) => s.destination, (s) => s.totalContainers ?? 1)), valueDp: 0 },
+    { title: "Export Containers by Destination", data: topNWithOther(sumByKey(seaExport, (s) => s.destination, (s) => s.totalContainers ?? 1)), valueDp: 0 },
+    { title: "Export Containers by Origin",      data: topNWithOther(sumByKey(seaExport, (s) => s.origin, (s) => s.totalContainers ?? 1)), valueDp: 0 },
+  ], [seaImport, seaExport]);
+
+  // Crossborder
+  const crossShipments = useMemo(() =>
+    insightShipments.filter((s) => s.service === "CROSS_BORDER"), [insightShipments]);
+
+  const crossTotals = useMemo(() => {
+    const imp = crossShipments.filter((s) => s.importOrExport === "Import").length;
+    const exp = crossShipments.filter((s) => s.importOrExport === "Export").length;
+    return { totalShipments: crossShipments.length, importCount: imp, exportCount: exp };
+  }, [crossShipments]);
+
+  const crossMonthly = useMemo(() =>
+    buildMonthly(
+      crossShipments,
+      (s) => s.importOrExport === "Import",
+      (s) => s.importOrExport === "Export",
+    ), [crossShipments]);
+
+  const crossImport = useMemo(() => crossShipments.filter((s) => s.importOrExport === "Import"), [crossShipments]);
+  const crossExport = useMemo(() => crossShipments.filter((s) => s.importOrExport === "Export"), [crossShipments]);
+
+  const crossDonutCards = useMemo(() => [
+    { title: "Import Shipments by Origin",      data: topNWithOther(sumByKey(crossImport, (s) => s.origin, () => 1)), valueDp: 0 },
+    { title: "Import Shipments by Destination", data: topNWithOther(sumByKey(crossImport, (s) => s.destination, () => 1)), valueDp: 0 },
+    { title: "Export Shipments by Origin",      data: topNWithOther(sumByKey(crossExport, (s) => s.origin, () => 1)), valueDp: 0 },
+    { title: "Export Shipments by Destination", data: topNWithOther(sumByKey(crossExport, (s) => s.destination, () => 1)), valueDp: 0 },
+  ], [crossImport, crossExport]);
+
+  // Transport (INLAND)
+  const transportShipments = useMemo(() =>
+    insightShipments.filter((s) => s.service === "INLAND"), [insightShipments]);
+
+  const transportTotals = useMemo(() => {
+    const imp = transportShipments.filter((s) => s.importOrExport === "Import").length;
+    const exp = transportShipments.filter((s) => s.importOrExport === "Export").length;
+    return { totalShipments: transportShipments.length, importCount: imp, exportCount: exp };
+  }, [transportShipments]);
+
+  const transportMonthly = useMemo(() =>
+    buildMonthly(
+      transportShipments,
+      (s) => s.importOrExport === "Import",
+      (s) => s.importOrExport === "Export",
+    ), [transportShipments]);
+
+  const transportImport = useMemo(() => transportShipments.filter((s) => s.importOrExport === "Import"), [transportShipments]);
+  const transportExport = useMemo(() => transportShipments.filter((s) => s.importOrExport === "Export"), [transportShipments]);
+
+  const transportDonutCards = useMemo(() => [
+    { title: "Import Shipments by Origin",      data: topNWithOther(sumByKey(transportImport, (s) => s.origin, () => 1)), valueDp: 0 },
+    { title: "Import Shipments by Destination", data: topNWithOther(sumByKey(transportImport, (s) => s.destination, () => 1)), valueDp: 0 },
+    { title: "Export Shipments by Origin",      data: topNWithOther(sumByKey(transportExport, (s) => s.origin, () => 1)), valueDp: 0 },
+    { title: "Export Shipments by Destination", data: topNWithOther(sumByKey(transportExport, (s) => s.destination, () => 1)), valueDp: 0 },
+  ], [transportImport, transportExport]);
+
+  // Customs
+  const customsShipments = useMemo(() =>
+    insightShipments.filter((s) => s.service === "CUSTOMS"), [insightShipments]);
+
+  const customsTotals = useMemo(() => {
+    const imp = customsShipments.filter((s) => s.importOrExport === "Import").length;
+    const exp = customsShipments.filter((s) => s.importOrExport === "Export").length;
+    return { totalShipments: customsShipments.length, importCount: imp, exportCount: exp };
+  }, [customsShipments]);
+
+  const customsMonthly = useMemo(() =>
+    buildMonthly(
+      customsShipments,
+      (s) => s.importOrExport === "Import",
+      (s) => s.importOrExport === "Export",
+    ), [customsShipments]);
+
+  const customsImport = useMemo(() => customsShipments.filter((s) => s.importOrExport === "Import"), [customsShipments]);
+  const customsExport = useMemo(() => customsShipments.filter((s) => s.importOrExport === "Export"), [customsShipments]);
+
+  const customsDonutCards = useMemo(() => [
+    { title: "Import Shipments by Origin",      data: topNWithOther(sumByKey(customsImport, (s) => s.origin, () => 1)), valueDp: 0 },
+    { title: "Import Shipments by Destination", data: topNWithOther(sumByKey(customsImport, (s) => s.destination, () => 1)), valueDp: 0 },
+    { title: "Export Shipments by Origin",      data: topNWithOther(sumByKey(customsExport, (s) => s.origin, () => 1)), valueDp: 0 },
+    { title: "Export Shipments by Destination", data: topNWithOther(sumByKey(customsExport, (s) => s.destination, () => 1)), valueDp: 0 },
+  ], [customsImport, customsExport]);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,6 +386,93 @@ export default function Dashboard() {
 
       <DashboardKpiCards kpis={kpis} periodLabel={periodLabel} />
 
+      {/* ── Shipment Insight ─────────────────────────────────────────────── */}
+      <div className="mt-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="mb-3 h-1.5 w-full rounded-full bg-gradient-to-r from-[#0b78bd] via-[#c35b2e] to-[#69a82f]" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-xl font-semibold text-slate-900">Shipment Insight</div>
+            <div className="mt-1 text-sm text-slate-500">Using live API data</div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { key: "air",         label: "Air",         color: "#0b78bd" },
+              { key: "sea",         label: "Sea",         color: "#c35b2e" },
+              { key: "crossborder", label: "Crossborder", color: "#16a34a" },
+              { key: "transport",   label: "Transport",   color: "#8b5cf6" },
+              { key: "customs",     label: "Customs",     color: "#14b8a6" },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                style={activeTab === tab.key ? { backgroundColor: tab.color, borderColor: tab.color } : {}}
+                className={[
+                  "rounded-md border px-3 py-1.5 text-sm font-medium transition-colors",
+                  activeTab === tab.key
+                    ? "text-white"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                ].join(" ")}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-2 space-y-4">
+        {activeTab === "air" && (
+          <AirDashboardTab
+            loading={insightLoading}
+            error={insightError}
+            onRetry={loadInsightShipments}
+            totals={airTotals}
+            monthly={airMonthly}
+            donutCards={airDonutCards}
+          />
+        )}
+        {activeTab === "sea" && (
+          <SeaDashboardTab
+            loading={insightLoading}
+            error={insightError}
+            onRetry={loadInsightShipments}
+            totals={seaTotals}
+            monthly={seaMonthly}
+            donutCards={seaDonutCards}
+          />
+        )}
+        {activeTab === "crossborder" && (
+          <CrossborderDashboardTab
+            loading={insightLoading}
+            error={insightError}
+            onRetry={loadInsightShipments}
+            totals={crossTotals}
+            monthly={crossMonthly}
+            donutCards={crossDonutCards}
+          />
+        )}
+        {activeTab === "transport" && (
+          <TransportDashboardTab
+            loading={insightLoading}
+            error={insightError}
+            onRetry={loadInsightShipments}
+            totals={transportTotals}
+            monthly={transportMonthly}
+            donutCards={transportDonutCards}
+          />
+        )}
+        {activeTab === "customs" && (
+          <CustomsDashboardTab
+            loading={insightLoading}
+            error={insightError}
+            onRetry={loadInsightShipments}
+            totals={customsTotals}
+            monthly={customsMonthly}
+            donutCards={customsDonutCards}
+          />
+        )}
+      </div>
+
       <div className="mt-4 grid gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <DashboardStatusDonut donutData={donutData} />
@@ -131,10 +486,11 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <DashboardPortDonut title="Air � top routes (shipments)" data={airRoutes} />
-        <DashboardPortDonut title="Sea � top routes (containers)" data={seaRoutes} />
-        <DashboardPortDonut title="Cross-border � top routes (shipments)" data={crossBorderRoutes} />
+        <DashboardPortDonut title="Air — top routes (shipments)" data={airRoutes} />
+        <DashboardPortDonut title="Sea — top routes (containers)" data={seaRoutes} />
+        <DashboardPortDonut title="Cross-border — top routes (shipments)" data={crossBorderRoutes} />
       </div>
     </div>
   );
 }
+
