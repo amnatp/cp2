@@ -45,7 +45,7 @@ export default function Dashboard() {
     return () => { cancelled = true; };
   }, [authFetch, period, direction]);
 
-  const kpis             = data?.kpis             ?? { booked: 0, arriving: 0, clearanceDays: null, inTransit: 0, total: 0, air: 0, sea: 0, customs: 0, inland: 0, crossBorder: 0 };
+  const kpis             = data?.kpis             ?? { booked: 0, arriving: 0, clearanceDays: null, inTransit: 0, total: 0, delivered: 0, air: 0, sea: 0, customs: 0, inland: 0, crossBorder: 0 };
   const donutData        = data?.donutData        ?? [];
   const exceptions       = data?.exceptions       ?? [];
   const recent           = data?.recent           ?? [];
@@ -55,7 +55,7 @@ export default function Dashboard() {
 
   const periodLabel = PERIODS.find((p) => p.key === period)?.label ?? "";
 
-  if (loading) return <PageLoader message="Loading dashboard…" />;
+  if (loading) return <PageLoader message="Loading dashboardï¿½" />;
 
   return (
     <div>
@@ -131,9 +131,9 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <DashboardPortDonut title="Air — top routes (shipments)" data={airRoutes} />
-        <DashboardPortDonut title="Sea — top routes (containers)" data={seaRoutes} />
-        <DashboardPortDonut title="Cross-border — top routes (shipments)" data={crossBorderRoutes} />
+        <DashboardPortDonut title="Air ï¿½ top routes (shipments)" data={airRoutes} />
+        <DashboardPortDonut title="Sea ï¿½ top routes (containers)" data={seaRoutes} />
+        <DashboardPortDonut title="Cross-border ï¿½ top routes (shipments)" data={crossBorderRoutes} />
       </div>
     </div>
   );

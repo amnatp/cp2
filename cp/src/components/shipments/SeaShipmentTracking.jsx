@@ -34,21 +34,37 @@ function buildMilestones(data) {
 
 // ── Milestone dot ─────────────────────────────────────────────────────────────
 
-function Milestone({ label, date, done, icon: Icon }) {
+function Milestone({ label, date, done, icon: Icon, hasLeft, leftDone, hasRight, rightDone }) {
   return (
-    <div className="flex flex-col items-center flex-1" style={{ minWidth: 90 }}>
+    <div className="relative flex flex-col items-center flex-1" style={{ minWidth: 90 }}>
+      {/* Left arm */}
+      {hasLeft && (
+        <div
+          className={cn("absolute top-5 -translate-y-1/2 left-0 h-0.5 transition-colors duration-500",
+            leftDone ? "bg-wice-red" : "bg-gray-200")}
+          style={{ right: "calc(50% + 1.25rem)" }}
+        />
+      )}
+      {/* Right arm */}
+      {hasRight && (
+        <div
+          className={cn("absolute top-5 -translate-y-1/2 right-0 h-0.5 transition-colors duration-500",
+            rightDone ? "bg-wice-red" : "bg-gray-200")}
+          style={{ left: "calc(50% + 1.25rem)" }}
+        />
+      )}
       <div
         className={cn(
-          "rounded-full border-2 flex items-center justify-center h-10 w-10 shadow-sm shrink-0 transition-colors",
+          "relative z-10 rounded-full border-2 flex items-center justify-center h-10 w-10 shadow-sm shrink-0 transition-colors",
           done
-            ? "bg-teal-50 border-teal-500 text-teal-600"
+            ? "bg-wice-red/10 border-wice-red text-wice-red"
             : "bg-gray-50 border-gray-300 text-gray-400"
         )}
       >
         <Icon className="h-4 w-4" />
       </div>
       <div className="mt-2 text-center px-1">
-        <p className={cn("text-[11px] font-semibold leading-tight", done ? "text-teal-700" : "text-muted-foreground")}>
+        <p className={cn("text-[11px] font-semibold leading-tight", done ? "text-wice-red" : "text-muted-foreground")}>
           {label}
         </p>
         {date && (
@@ -161,7 +177,7 @@ export default function SeaShipmentTracking({ blNo, bookingNo, sealine }) {
       {/* Status badge + vessel info */}
       <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
         {data.status && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 font-semibold text-teal-700 ring-1 ring-teal-200">
+          <span className="inline-flex items-center gap-1 rounded-full bg-wice-blue/10 px-2.5 py-0.5 font-semibold text-wice-blue ring-1 ring-wice-blue/30">
             {data.status}
           </span>
         )}
@@ -185,14 +201,19 @@ export default function SeaShipmentTracking({ blNo, bookingNo, sealine }) {
       </div>
 
       {/* Milestone timeline */}
-      <div className="relative flex items-start overflow-x-auto pb-2">
-        {/* Connecting line */}
-        <div
-          className="absolute top-5 h-0.5 bg-gray-200"
-          style={{ left: `calc(100% / ${milestones.length} / 2)`, right: `calc(100% / ${milestones.length} / 2)` }}
-        />
+      <div className="flex items-start overflow-x-auto pb-2">
         {milestones.map((m, i) => (
-          <Milestone key={m.key} label={m.label} date={m.date} done={i <= currentIdx} icon={m.icon} />
+          <Milestone
+            key={m.key}
+            label={m.label}
+            date={m.date}
+            done={i <= currentIdx}
+            icon={m.icon}
+            hasLeft={i > 0}
+            leftDone={i <= currentIdx}
+            hasRight={i < milestones.length - 1}
+            rightDone={i < currentIdx}
+          />
         ))}
       </div>
 

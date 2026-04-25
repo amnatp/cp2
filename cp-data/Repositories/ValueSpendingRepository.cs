@@ -34,22 +34,25 @@ public class ValueSpendingRepository(OneDatabaseContext db) : IValueSpendingRepo
                 s.PostDate.Value.Year == year &&
                 (s.LocalSellAmt.HasValue || s.LocalAdvanceSellAmt.HasValue));
 
-        var result = await baseQuery
+        var rawRows = await baseQuery
             .Select(s => new
             {
                 Category = (s.TypeOfJob == "DE" || s.TypeOfJob == "DI")
                     ? "CROSS BORDER"
                     : s.ModuleDescription,
-                ChargeGroup = s.SubAccDescription ?? "",
+                SegmentName = s.SegmentName ?? "",
                 Month = s.PostDate!.Value.Month,
                 s.LocalSellAmt,
                 s.LocalAdvanceSellAmt,
             })
-            .GroupBy(s => new { s.Category, s.ChargeGroup, s.Month })
+            .ToListAsync(ct);
+
+        var result = rawRows
+            .GroupBy(s => new { s.Category, Segment = NormalizeSegment(s.SegmentName), s.Month })
             .Select(g => new ValueSpendingRowDto
             {
                 Category    = g.Key.Category,
-                ChargeGroup = g.Key.ChargeGroup,
+                ChargeGroup = g.Key.Segment,
                 Year        = year,
                 Month       = g.Key.Month,
                 Amount      = g.Sum(s => s.LocalSellAmt ?? 0),
@@ -58,7 +61,7 @@ public class ValueSpendingRepository(OneDatabaseContext db) : IValueSpendingRepo
             .OrderBy(r => r.Category)
             .ThenBy(r => r.ChargeGroup)
             .ThenBy(r => r.Month)
-            .ToListAsync(ct);
+            .ToList();
 
         var demurrage = await db.SalesPerformanceItemCharges
             .Where(s =>
@@ -109,6 +112,24 @@ public class ValueSpendingRepository(OneDatabaseContext db) : IValueSpendingRepo
                 .GroupBy(s => s.PostDate!.Value.Month)
                 .Select(g => new MonthlyAmountDto { Month = g.Key, Amount = g.Sum(s => (s.LocalSellAmt ?? 0) + (s.LocalAdvanceSellAmt ?? 0)) })
                 .ToListAsync(ct),
+        };
+    }
+
+    private static string NormalizeSegment(string segment)
+    {
+        var s = segment.Replace(" ", "-").Replace("(", "").Replace(")", "").ToUpperInvariant();
+        return s switch
+        {
+            var x when x.StartsWith("SEA-EXPORT")  => "Freight",
+            var x when x.StartsWith("SEA-IMPORT")  => "Freight",
+            var x when x.StartsWith("AIR-EXPORT")  => "Freight",
+            var x when x.StartsWith("AIR-IMPORT")  => "Freight",
+            var x when x.StartsWith("CROSS-BORDER") || x.StartsWith("CROSSBORDER")
+                    || x.Contains("CROSS-BORDER-SERVICE") || x.Contains("CROSSBORDERSERVICE") => "Cross Border",
+            var x when x.StartsWith("CUSTOMS")      => "Customs",
+            var x when x.StartsWith("INLAND")       => "Inland",
+            var x when x.Contains("TRANSPORT-ADVANCE") || x.Contains("TRANSPORTADVANCE") || x.StartsWith("TRANSPORT") => "Transport",
+            _ => string.IsNullOrWhiteSpace(segment) ? "(Unspecified)" : segment,
         };
     }
 }

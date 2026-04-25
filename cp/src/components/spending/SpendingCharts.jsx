@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -31,6 +31,29 @@ export default function SpendingCharts({
   categories,
   selectedMonthLabel,
 }) {
+  const [barPeriod, setBarPeriod] = useState("month");
+  const spendKey  = barPeriod === "ytd" ? "ytd"       : "amount";
+  const outlayKey = barPeriod === "ytd" ? "ytdOutlay" : "outlay";
+  const barLabel  = barPeriod === "ytd" ? "YTD"       : selectedMonthLabel;
+
+  const periodToggle = (
+    <div className="flex items-center rounded-md border bg-muted/40 p-0.5 gap-0.5">
+      {["month", "ytd"].map((mode) => (
+        <button
+          key={mode}
+          onClick={() => setBarPeriod(mode)}
+          className={`px-2 py-0.5 text-xs rounded font-medium transition-colors ${
+            barPeriod === mode
+              ? "bg-white shadow text-slate-900"
+              : "text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          {mode === "month" ? selectedMonthLabel : "YTD"}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <>
       <div className="mt-4 grid gap-4 lg:grid-cols-12">
@@ -55,7 +78,7 @@ export default function SpendingCharts({
 
         {/* Category bar */}
         <div className="lg:col-span-6">
-          <Panel title={`Spending by transport mode (${selectedMonthLabel})`}>
+          <Panel title={`Spending by transport mode (${barLabel})`} right={periodToggle}>
             <div className="h-72 w-full">
               <ResponsiveContainer width="99%" height={288}>
                 <BarChart data={byCategoryForMonth} layout="vertical" margin={{ left: 20 }}>
@@ -64,8 +87,8 @@ export default function SpendingCharts({
                   <YAxis type="category" dataKey="category" width={190} tick={{ fontSize: 12 }} />
                   <Tooltip formatter={(v) => money(v)} />
                   <Legend />
-                  <Bar dataKey="amount" name="Spending" fill="#1e293b" />
-                  <Bar dataKey="outlay" name="Outlay" fill="#f59e0b" />
+                  <Bar dataKey={spendKey} name="Spending" fill="#1e293b" />
+                  <Bar dataKey={outlayKey} name="Outlay" fill="#f59e0b" />
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -8,6 +8,12 @@ import ReportsKpi from "./Pages/ReportsKpi.jsx";
 import KpiEntryForm from "./Pages/KpiEntryForm.jsx";
 import ValueSpending from "./Pages/ValueSpending.jsx";
 import Login from "./Pages/Login.jsx";
+import { useIsWiceStaff } from "./lib/useIsWiceStaff.js";
+
+function WiceStaffRoute({ element }) {
+  const isWiceStaff = useIsWiceStaff();
+  return isWiceStaff ? element : <Navigate to="/dashboard" replace />;
+}
 
 export default function App() {
   return (
@@ -25,6 +31,7 @@ export default function App() {
             <Route path="/reports-kpi" element={<ReportsKpi />} />
             <Route path="/reports-kpi/entry" element={<KpiEntryForm />} />
             <Route path="/spending" element={<ValueSpending />} />
+            <Route path="/kpi-entry" element={<WiceStaffRoute element={<KpiEntryForm />} />} />
             <Route path="*" element={<div className="text-sm text-slate-600">Not found</div>} />
           </Routes>
         </Layout>

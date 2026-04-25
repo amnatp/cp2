@@ -12,11 +12,11 @@ export default function DashboardKpiCards({ kpis, periodLabel }) {
         <Card title="Inland"           value={kpis.inland      ?? 0} sub={periodLabel} />
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Card title="Air"                     value={kpis.air         ?? 0} sub={periodLabel} />
-        <Card title="Booked"                  value={kpis.booked      ?? 0} sub="ETD ≥ 3 days" tone="good" />
-        <Card title="Arriving"                value={kpis.arriving    ?? 0} sub="ETA ≤ 3 days" tone="warn" />
-        <Card title="Customs clearance avg."  value={`${kpis.clearanceDays} days`} sub="Sea & Air" tone="warn" />
-        <Card title="In transit now"          value={kpis.inTransit}        sub="All services" />
+        <Card title="Air"            value={kpis.air        ?? 0} sub={periodLabel} />
+        <Card title="Booked"         value={kpis.booked     ?? 0} sub="ETD ≥ 3 days" tone="good" />
+        <Card title="In transit now" value={kpis.inTransit  ?? 0} sub="All services" />
+        <Card title="Arriving"       value={kpis.arriving   ?? 0} sub="ETA ≤ 3 days" tone="warn" />
+        <Card title="Delivered"      value={kpis.delivered ?? 0}  sub={periodLabel} />
       </div>
     </>
   );

@@ -10,7 +10,12 @@ import {
 } from "@/components/ui/table";
 import { ChevronRight } from "lucide-react";
 
-function CategoryRow({ r }) {
+function pct(value, total) {
+  if (!total) return "—";
+  return (value / total * 100).toFixed(1) + "%";
+}
+
+function CategoryRow({ r, monthTotal, monthOutlay, ytdTotal, ytdOutlay }) {
   const [open, setOpen] = useState(false);
   const hasSubRows = r.subRows && r.subRows.length > 0;
 
@@ -30,17 +35,25 @@ function CategoryRow({ r }) {
           </div>
         </TableCell>
         <TableCell className="text-right tabular-nums text-muted-foreground">{money(r.amount)}</TableCell>
+        <TableCell className="text-right tabular-nums text-slate-400 text-sm">{pct(r.amount, monthTotal)}</TableCell>
         <TableCell className="text-right tabular-nums text-muted-foreground">{money(r.outlay)}</TableCell>
+        <TableCell className="text-right tabular-nums text-slate-400 text-sm">{pct(r.outlay, monthOutlay)}</TableCell>
         <TableCell className="text-right tabular-nums text-muted-foreground">{money(r.ytd)}</TableCell>
+        <TableCell className="text-right tabular-nums text-slate-400 text-sm">{pct(r.ytd, ytdTotal)}</TableCell>
         <TableCell className="text-right tabular-nums text-muted-foreground">{money(r.ytdOutlay)}</TableCell>
+        <TableCell className="text-right tabular-nums text-slate-400 text-sm">{pct(r.ytdOutlay, ytdOutlay)}</TableCell>
       </TableRow>
       {open && r.subRows.map((s, i) => (
         <TableRow key={i} className="bg-muted/20">
           <TableCell className="pl-10 text-sm text-muted-foreground">{s.category}</TableCell>
           <TableCell className="text-right tabular-nums text-sm text-muted-foreground">{money(s.amount)}</TableCell>
+          <TableCell className="text-right tabular-nums text-sm text-slate-400">{pct(s.amount, monthTotal)}</TableCell>
           <TableCell className="text-right tabular-nums text-sm text-muted-foreground">{money(s.outlay)}</TableCell>
+          <TableCell className="text-right tabular-nums text-sm text-slate-400">{pct(s.outlay, monthOutlay)}</TableCell>
           <TableCell className="text-right tabular-nums text-sm text-muted-foreground">{money(s.ytd)}</TableCell>
+          <TableCell className="text-right tabular-nums text-sm text-slate-400">{pct(s.ytd, ytdTotal)}</TableCell>
           <TableCell className="text-right tabular-nums text-sm text-muted-foreground">{money(s.ytdOutlay)}</TableCell>
+          <TableCell className="text-right tabular-nums text-sm text-slate-400">{pct(s.ytdOutlay, ytdOutlay)}</TableCell>
         </TableRow>
       ))}
     </>
@@ -65,21 +78,29 @@ export default function SpendingTable({
           <TableRow className="bg-wice-blue hover:bg-wice-blue">
             <TableHead className="text-white">Transport Mode</TableHead>
             <TableHead className="text-white text-right">Spending ({selectedMonthLabel})</TableHead>
+            <TableHead className="text-white text-right">%</TableHead>
             <TableHead className="text-white text-right">Outlay ({selectedMonthLabel})</TableHead>
+            <TableHead className="text-white text-right">%</TableHead>
             <TableHead className="text-white text-right">YTD Spending</TableHead>
+            <TableHead className="text-white text-right">%</TableHead>
             <TableHead className="text-white text-right">YTD Outlay</TableHead>
+            <TableHead className="text-white text-right">%</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {byCategoryForMonth.map((r) => (
-            <CategoryRow key={r.category} r={r} />
+            <CategoryRow key={r.category} r={r} monthTotal={monthTotal} monthOutlay={monthOutlay} ytdTotal={ytdTotal} ytdOutlay={ytdOutlay} />
           ))}
           <TableRow className="bg-muted/50 font-bold">
             <TableCell>TOTAL</TableCell>
             <TableCell className="text-right tabular-nums">{money(monthTotal)}</TableCell>
+            <TableCell className="text-right tabular-nums text-slate-400 text-sm">100%</TableCell>
             <TableCell className="text-right tabular-nums">{money(monthOutlay)}</TableCell>
+            <TableCell className="text-right tabular-nums text-slate-400 text-sm">100%</TableCell>
             <TableCell className="text-right tabular-nums">{money(ytdTotal)}</TableCell>
+            <TableCell className="text-right tabular-nums text-slate-400 text-sm">100%</TableCell>
             <TableCell className="text-right tabular-nums">{money(ytdOutlay)}</TableCell>
+            <TableCell className="text-right tabular-nums text-slate-400 text-sm">100%</TableCell>
           </TableRow>
         </TableBody>
       </Table>

@@ -250,7 +250,7 @@ export default function ValueSpending() {
           onClick={() => setViewMode("chargeGroup")}
           className="text-xs"
         >
-          By Charge Group
+          By Segment
         </Button>
         <Button
           size="sm"

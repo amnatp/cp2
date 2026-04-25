@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 import { useMsal } from "@azure/msal-react";
 import { Button } from "@/components/ui/button";
 import { useAuthFetch } from "@/lib/useAuthFetch";
+import { useIsWiceStaff } from "@/lib/useIsWiceStaff";
 
 function TopBar() {
   const { instance, accounts } = useMsal();
@@ -93,6 +94,7 @@ function NavItem({ to, children }) {
 }
 
 export default function Layout({ children }) {
+  const isWiceStaff = useIsWiceStaff();
   return (
     <div
       className="min-h-screen"
@@ -105,6 +107,7 @@ export default function Layout({ children }) {
           <NavItem to="/shipments">Shipments</NavItem>
           <NavItem to="/reports-kpi">Reports &amp; KPIs</NavItem>
           <NavItem to="/spending">Value Spending</NavItem>
+          {isWiceStaff && <NavItem to="/kpi-entry">KPI Entry</NavItem>}
         </div>
 
         <div className="mt-6">{children}</div>

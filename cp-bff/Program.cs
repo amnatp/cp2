@@ -258,10 +258,6 @@ app.MapGet("/api/dashboard", async (string? period, string? direction, ClaimsPri
         filtered = filtered.Where(s => s.ImportOrExport == dir).ToList();
     }
 
-    var byStatus = filtered
-        .GroupBy(s => s.Status)
-        .ToDictionary(g => g.Key, g => g.Count());
-
     var byService = filtered
         .GroupBy(s => s.Service)
         .ToDictionary(g => g.Key, g => g.Count());
@@ -288,6 +284,7 @@ app.MapGet("/api/dashboard", async (string? period, string? direction, ClaimsPri
     var crossBorderRoutes = TopRoutes(filtered, "CROSS_BORDER");
 
     var today2 = DateOnly.FromDateTime(DateTime.Today);
+    var bookedThreshold  = today2.AddDays(3);
     var transitEtdCutoff = today2.AddDays(3);
     var transitEtaCutoff = today2.AddDays(-1);
     var inTransit = all.Count(s =>
@@ -320,24 +317,29 @@ app.MapGet("/api/dashboard", async (string? period, string? direction, ClaimsPri
         })
         .ToList<object>();
 
-    var donutData = byStatus
-        .Select(kv => new { name = kv.Key, value = kv.Value })
-        .OrderByDescending(d => d.value)
-        .ToList<object>();
-
     var total = filtered.Count;
 
-    var bookedThreshold = DateOnly.FromDateTime(DateTime.Today).AddDays(3);
     var booked = all.Count(s =>
         s.Etd != null &&
         DateOnly.TryParse(s.Etd, out var etd) &&
         etd >= bookedThreshold);
+
+    var delivered = total - booked - inTransit - arriving;
+
+    var donutData = new[]
+    {
+        new { name = "Booked",     value = booked },
+        new { name = "In Transit", value = inTransit },
+        new { name = "Arriving",   value = arriving },
+        new { name = "Delivered",  value = Math.Max(0, delivered) },
+    }.Where(d => d.value > 0).ToList<object>();
 
     return Results.Ok(new
     {
         kpis = new
         {
             booked, arriving, clearanceDays = (double?)null, inTransit, total,
+            delivered = Math.Max(0, delivered),
             air         = byService.GetValueOrDefault("AIR",          0),
             sea         = byService.GetValueOrDefault("SEA",          0),
             customs     = byService.GetValueOrDefault("CUSTOMS",      0),

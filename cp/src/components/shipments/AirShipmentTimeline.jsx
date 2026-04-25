@@ -30,17 +30,34 @@ const STEP_ICONS = {
 
 // ── Step ──────────────────────────────────────────────────────────────────────
 
-function Step({ label, actualDate, estimatedDate, done, isCurrent, currentIndex }) {
+function Step({ label, actualDate, estimatedDate, done, isCurrent, hasLeft, leftDone, hasRight, rightDone }) {
   const Icon = STEP_ICONS[label] ?? CheckCircle;
+  const circleHalf = isCurrent ? "1.375rem" : "1.25rem"; // 11/10 * 0.5 * 4 = 22px / 20px
   return (
-    <div className="flex flex-col items-center flex-1" style={{ minWidth: 100 }}>
+    <div className="relative flex flex-col items-center flex-1" style={{ minWidth: 100 }}>
+      {/* Left arm */}
+      {hasLeft && (
+        <div
+          className={cn("absolute top-5 -translate-y-1/2 left-0 h-0.5 transition-colors duration-500",
+            leftDone ? "bg-wice-red" : "bg-gray-200")}
+          style={{ right: `calc(50% + ${circleHalf})` }}
+        />
+      )}
+      {/* Right arm */}
+      {hasRight && (
+        <div
+          className={cn("absolute top-5 -translate-y-1/2 right-0 h-0.5 transition-colors duration-500",
+            rightDone ? "bg-wice-red" : "bg-gray-200")}
+          style={{ left: `calc(50% + ${circleHalf})` }}
+        />
+      )}
       {/* Circle */}
       <div
         className={cn(
-          "rounded-full border-2 flex items-center justify-center shadow-sm shrink-0 transition-colors",
+          "relative z-10 rounded-full border-2 flex items-center justify-center shadow-sm shrink-0 transition-colors",
           isCurrent ? "h-11 w-11" : "h-10 w-10",
           done
-            ? "bg-teal-50 border-teal-500 text-teal-600"
+            ? "bg-wice-red/10 border-wice-red text-wice-red"
             : "bg-gray-50 border-gray-300 text-gray-400"
         )}
       >
@@ -52,7 +69,7 @@ function Step({ label, actualDate, estimatedDate, done, isCurrent, currentIndex 
         <p
           className={cn(
             "text-[11px] font-semibold leading-tight",
-            done ? "text-teal-700" : "text-muted-foreground"
+            done ? "text-wice-red" : "text-muted-foreground"
           )}
         >
           {label}
@@ -60,7 +77,7 @@ function Step({ label, actualDate, estimatedDate, done, isCurrent, currentIndex 
 
         {/* "Completed" text — for done steps that have no actual date */}
         {done && !actualDate && (
-          <p className="mt-0.5 text-[10px] font-medium text-teal-600">Completed</p>
+          <p className="mt-0.5 text-[10px] font-medium text-wice-red">Completed</p>
         )}
 
         {/* Date — actual or estimated */}
@@ -105,28 +122,25 @@ export default function AirShipmentTimeline({
 
   return (
     <div className="overflow-x-auto pb-2">
-      <div className="relative flex min-w-max items-start">
-        {/* Connecting line */}
-        <div className="absolute top-5 left-[50px] right-[50px] h-0.5 bg-border/60 z-0" />
-
-        <div className="relative z-10 flex w-full">
-          {steps.map((step, i) => {
-            // All steps up to and including the latest dated step are completed
-            const done = i <= currentIndex;
-            const isCurrent = i === currentIndex;
-            return (
-              <Step
-                key={step.label}
-                label={step.label}
-                actualDate={step.actualDate}
-                estimatedDate={step.estimatedDate}
-                done={done}
-                isCurrent={isCurrent}
-                currentIndex={currentIndex}
-              />
-            );
-          })}
-        </div>
+      <div className="flex min-w-max items-start">
+        {steps.map((step, i) => {
+          const done = i <= currentIndex;
+          const isCurrent = i === currentIndex;
+          return (
+            <Step
+              key={step.label}
+              label={step.label}
+              actualDate={step.actualDate}
+              estimatedDate={step.estimatedDate}
+              done={done}
+              isCurrent={isCurrent}
+              hasLeft={i > 0}
+              leftDone={i <= currentIndex}
+              hasRight={i < steps.length - 1}
+              rightDone={i < currentIndex}
+            />
+          );
+        })}
       </div>
     </div>
   );
