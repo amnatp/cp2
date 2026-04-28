@@ -30,6 +30,7 @@ export default function SpendingCharts({
   monthlyCategoryData,
   categories,
   selectedMonthLabel,
+  groupLabel = "transport mode",
 }) {
   const [barPeriod, setBarPeriod] = useState("month");
   const spendKey  = barPeriod === "ytd" ? "ytd"       : "amount";
@@ -78,7 +79,7 @@ export default function SpendingCharts({
 
         {/* Category bar */}
         <div className="lg:col-span-6">
-          <Panel title={`Spending by transport mode (${barLabel})`} right={periodToggle}>
+          <Panel title={`Spending by ${groupLabel} (${barLabel})`} right={periodToggle}>
             <div className="h-72 w-full">
               <ResponsiveContainer width="99%" height={288}>
                 <BarChart data={byCategoryForMonth} layout="vertical" margin={{ left: 20 }}>
@@ -98,7 +99,7 @@ export default function SpendingCharts({
 
       {/* Stacked bar — monthly spending by category */}
       <div className="mt-4">
-        <Panel title="Monthly spending by transport mode">
+        <Panel title={`Monthly spending by ${groupLabel}`}>
           <div className="h-72 w-full">
             <ResponsiveContainer width="99%" height={288}>
               <BarChart data={monthlyCategoryData} margin={{ left: 10 }}>

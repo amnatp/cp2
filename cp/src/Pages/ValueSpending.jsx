@@ -100,7 +100,24 @@ export default function ValueSpending() {
     return { rows: nonTotal, totalRow: nonTotal.length ? total : null };
   }, [apiRows]);
 
-  // Charge-group view: flatten all charge groups across categories
+  const CHARGE_GROUP_ORDER = [
+    "Customs Brokerage Import",
+    "Customs Brokerage Export",
+    "Cross Border Transportation Export",
+    "Cross Border Transportation Import",
+    "Inland Transportation Export+Import",
+    "Demurrage Charge",
+    "Detention Charge",
+    "Storage Charge",
+    "Others",
+  ];
+
+  function chargeGroupRank(name) {
+    const idx = CHARGE_GROUP_ORDER.indexOf(name);
+    return idx === -1 ? CHARGE_GROUP_ORDER.length : idx;
+  }
+
+  // Charge-group view: flatten all sample charge groups across categories
   const chargeGroupRows = useMemo(() => {
     const byGroup = {};
     apiRows.forEach((r) => {
@@ -109,19 +126,21 @@ export default function ValueSpending() {
       byGroup[grp].rev[r.month] = (byGroup[grp].rev[r.month] ?? 0) + Number(r.amount);
       byGroup[grp].out[r.month] = (byGroup[grp].out[r.month] ?? 0) + Number(r.outlay);
     });
-    return Object.entries(byGroup).map(([grp, { rev, out }]) => {
-      const row = { CATEGORIES: grp };
-      let ytdRev = 0, ytdOut = 0;
-      MONTH_KEYS.forEach((m) => {
-        row[m.key] = rev[m.num] ?? 0;
-        row[`${m.key}_OUT`] = out[m.num] ?? 0;
-        ytdRev += rev[m.num] ?? 0;
-        ytdOut += out[m.num] ?? 0;
-      });
-      row.AMOUNT = ytdRev;
-      row.OUTLAY = ytdOut;
-      return row;
-    });
+    return Object.entries(byGroup)
+      .map(([grp, { rev, out }]) => {
+        const row = { CATEGORIES: grp };
+        let ytdRev = 0, ytdOut = 0;
+        MONTH_KEYS.forEach((m) => {
+          row[m.key] = rev[m.num] ?? 0;
+          row[`${m.key}_OUT`] = out[m.num] ?? 0;
+          ytdRev += rev[m.num] ?? 0;
+          ytdOut += out[m.num] ?? 0;
+        });
+        row.AMOUNT = ytdRev;
+        row.OUTLAY = ytdOut;
+        return row;
+      })
+      .sort((a, b) => chargeGroupRank(a.CATEGORIES) - chargeGroupRank(b.CATEGORIES) || b.AMOUNT - a.AMOUNT);
   }, [apiRows]);
 
   const selectedMonthLabel = useMemo(
@@ -215,6 +234,17 @@ export default function ValueSpending() {
   }, [totalRow]);
 
   const activeDetailRows = viewMode === "chargeGroup" ? chargeGroupRows : rows;
+  const activeTotalRow = useMemo(() => {
+    if (!activeDetailRows.length) return null;
+    const total = { CATEGORIES: "TOTAL", AMOUNT: 0, OUTLAY: 0 };
+    MONTH_KEYS.forEach((m) => {
+      total[m.key] = activeDetailRows.reduce((sum, row) => sum + Number(row[m.key] || 0), 0);
+      total[`${m.key}_OUT`] = activeDetailRows.reduce((sum, row) => sum + Number(row[`${m.key}_OUT`] || 0), 0);
+      total.AMOUNT += total[m.key];
+      total.OUTLAY += total[`${m.key}_OUT`];
+    });
+    return total;
+  }, [activeDetailRows]);
   const categories        = useMemo(() => activeDetailRows.map((r) => r.CATEGORIES), [activeDetailRows]);
   const monthlyCategoryData = useMemo(() =>
     MONTH_KEYS.map((m) => {
@@ -250,7 +280,7 @@ export default function ValueSpending() {
           onClick={() => setViewMode("chargeGroup")}
           className="text-xs"
         >
-          By Segment
+          By Charge Group
         </Button>
         <Button
           size="sm"
@@ -289,15 +319,14 @@ export default function ValueSpending() {
         monthlyCategoryData={monthlyCategoryData}
         categories={categories}
         selectedMonthLabel={selectedMonthLabel}
+        groupLabel={viewMode === "chargeGroup" ? "charge group" : "transport mode"}
       />
 
       <SpendingTable
-        byCategoryForMonth={activeRows}
-        monthTotal={monthTotal}
-        monthOutlay={monthOutlay}
-        ytdTotal={ytdTotal}
-        ytdOutlay={ytdOutlay}
-        selectedMonthLabel={selectedMonthLabel}
+        rows={activeDetailRows}
+        totalRow={activeTotalRow}
+        title={viewMode === "chargeGroup" ? "Spending by charge group" : "Spending by transport mode"}
+        firstColumnLabel={viewMode === "chargeGroup" ? "Categories" : "Transport Mode"}
       />
     </div>
   );
